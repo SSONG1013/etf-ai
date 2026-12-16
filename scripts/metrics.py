@@ -8,10 +8,11 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import gap
 import mc
 import outlook
 import ta
-from score import score
+from score import score, score_open
 
 ROOT = Path(__file__).resolve().parent.parent
 SIMS = 100000
@@ -76,7 +77,7 @@ def fund(sym, bars, look):
             "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
             "past": a["past"], "splits": splits(c),
-            "outlook": look}
+            "outlook": look, "gap": gap.stats(bars)}
 
 
 def build(bars, fx):
@@ -87,7 +88,7 @@ def build(bars, fx):
     return {"date": bars["QQQ"][-1][0], "made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
             "funds": {s: fund(s, bars[s], look[s]) for s in ORDER}, "mc": info,
             "krw": {"date": fx[-1][0], "m1": back(21), "m6": back(126), "y1": back(252)} if fx else None,
-            "score": score(ROOT / "analysis", series)}
+            "score": {**score(ROOT / "analysis", series), "open": score_open(ROOT / "analysis" / "open", bars)}}
 
 
 def main():

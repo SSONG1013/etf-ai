@@ -72,3 +72,22 @@ def score(folder, series):
             months += 1
         res["paper"][s] = {"months": months, "diff": mine / even - 1 if months else None}
     return res
+
+
+def score_open(folder, bars):
+    """휴장 중에 낸 개장 예측을 실제 시가로 채점한다."""
+    r = {"n": 0, "days": 0, "ai": None, "base": None, "hit": None}
+    ai = base = hit = 0
+    for a in load(folder):
+        seen = False
+        for s, x in a["funds"].items():
+            i = next((k for k, b in enumerate(bars[s]) if b[0] == a["next"]), None)
+            if not i or bars[s][i - 1][0] != a["date"]:
+                continue
+            g = bars[s][i][1] / bars[s][i - 1][4] - 1
+            ai, base, hit = ai + (x["up"] / 100 - (g > 0)) ** 2, base + (x["base"] / 100 - (g > 0)) ** 2, hit + (x["p10"] <= g <= x["p90"])
+            r["n"], seen = r["n"] + 1, True
+        r["days"] += seen
+    if r["n"]:
+        r.update(ai=ai / r["n"], base=base / r["n"], hit=hit / r["n"])
+    return r

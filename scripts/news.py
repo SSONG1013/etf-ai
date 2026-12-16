@@ -10,19 +10,22 @@ REACH = {  # 지속 기간별로 각 전망에 미치는 비중, 반감기(일)
     "mid": ({"21": .6, "126": 1, "252": .7, "378": .4, "504": .3}, 45),
     "long": ({"21": .3, "126": .6, "252": 1, "378": 1, "504": .9}, 180),
 }
+OPEN = 12  # 휴장 중 나온 기사가 "위로 열릴 확률"을 움직일 수 있는 최대 폭(%p)
 SCALE = 6.0  # 점수 합이 이만큼이면 최대 폭의 약 76%
 
 
 def effect(news, sym, h, made):
     """(합계 %p 정수, [[기사 번호, %p], ...])"""
-    raw = []
+    raw, cap = [], OPEN if h == "open" else CAP[h]
     for i, x in enumerate(news):
         sign = {"plus": 1, "minus": -1}.get(x["e"], 0)
         if not sign or not x["z"] or (x["f"] != "all" and sym not in x["f"].split(",")):
             continue
+        if h == "open" and not x.get("after"):
+            continue  # 마감 전에 나온 기사는 이미 종가에 들어 있다
         w, half = REACH[x["r"]]
         age = max(0, (date.fromisoformat(made[:10]) - date.fromisoformat(x["d"])).days)
-        v = x["z"] * w[h] * .5 ** (age / half)
+        v = x["z"] if h == "open" else x["z"] * w[h] * .5 ** (age / half)
         if v > 0:
             raw.append((v, i, sign, x["k"]))
     raw.sort(key=lambda r: (-r[0], r[1]))
@@ -32,8 +35,8 @@ def effect(news, sym, h, made):
         seen[k, sign] = n + 1
         part.append((i, sign * v * .5 ** n))
     s = sum(v for _, v in part)
-    total = CAP[h] * math.tanh(s / SCALE)
-    f = total / s if abs(s) > 1e-9 else CAP[h] / SCALE
+    total = cap * math.tanh(s / SCALE)
+    f = total / s if abs(s) > 1e-9 else cap / SCALE
     by = [[i, round(v * f, 1)] for i, v in part]
     return round(total), sorted((b for b in by if b[1]), key=lambda b: -abs(b[1]))
 
