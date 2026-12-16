@@ -56,7 +56,7 @@ def check(a, m):
             p = c["invalid"]["pct"]
             text(s + ".chart.invalid.text", c["invalid"]["text"])
             if not isinstance(p, (int, float)) or not .005 <= abs(p) <= .4 or (c["lean"] == "up" and p > 0) or (c["lean"] == "down" and p < 0):
-                bad(s + ".chart.invalid.pct", "오름 해석이면 음수, 내림 해석이면 양수이고 0.5~40% 사이여야 함")
+                bad(s + ".chart.invalid.pct", "강함이면 음수, 약함이면 양수이고 0.5~40% 사이여야 함")
             o = f["outlook"]
             text(s + ".outlook.summary", o["summary"], 20, 320)
             for h, room in ROOM.items():
@@ -67,6 +67,9 @@ def check(a, m):
                     bad(f"{s}.outlook.{h}.up", f"정수이고 과거 확률 {base}에서 ±{room} 안이어야 함")
                 for k in ("good", "mid", "bad"):
                     text(f"{s}.outlook.{h}.{k}", x[k], 8, 200)
+            d = o["h"]["21"]["up"] - o["h"]["21"]["base"]
+            if (c["lean"] == "up" and d <= 0) or (c["lean"] == "down" and d >= 0) or (c["lean"] == "flat" and abs(d) > 2):
+                bad(s + ".chart.lean", "1개월 확률 조정 방향과 맞아야 함 (up이면 +, down이면 -, flat이면 ±2 이내)")
             v = f["invest"]
             if v["env"] not in ("good", "mid", "caution"):
                 bad(s + ".invest.env", "good/mid/caution 중 하나")

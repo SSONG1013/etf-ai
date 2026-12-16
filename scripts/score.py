@@ -50,6 +50,8 @@ def score(folder, series):
                 continue
             r = c[i + 21] / c[i] - 1
             sd = math.sqrt(sum(math.log(c[k + 1] / c[k]) ** 2 for k in range(i - 252, i)) / 252 * 21)
+            usual = sorted(c[k + 21] / c[k] - 1 for k in range(max(0, i - 2520), i - 20))
+            r -= usual[len(usual) // 2]  # 평소 한 달 수익률과의 차이
             ok += r > 0 if lean == "up" else r < 0 if lean == "down" else abs(r) < .5 * sd
             n += 1
     res["chart"] = {"n": n, "hit": ok / n if n else None}
