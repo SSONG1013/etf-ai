@@ -13,7 +13,7 @@ const dir = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
 const at = z => new Date(z.replace(/(\d\d:\d\d)Z$/, '$1:00Z'));
 const kst = z => { const s = new Date(+at(z) + 324e5).toISOString(); return `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일 ${s.slice(11, 16)}`; };
 const mem = {get(k) { try { return localStorage.getItem('etf.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('etf.' + k, v); } catch { /* 저장이 막힌 브라우저 */ } }};
-let D = null, raw = '', sym = ORDER.includes(mem.get('sym')) ? mem.get('sym') : 'QQQ', tab = 'now', last = 0, busy = false, views = [];
+let D = null, raw = '', sym = ORDER.includes(mem.get('sym')) ? mem.get('sym') : 'QQQ', tab = 'now', seg = 'news', last = 0, busy = false, views = [];
 
 async function get(p, ms = 12000) {
   for (const b of [RAW, './']) {
@@ -87,12 +87,28 @@ function chart() {
     sec('', t('h2', '계산된 지표'), [['하루', 'd1'], ['1개월', 'm1'], ['6개월', 'm6'], ['1년', 'y1']].map(([n, k]) => row(n + ' 수익률', pc(r[k]), dir(r[k]))), row('최고가 대비', pc(m.peak)), row('200일 평균선 대비', pc(m.gap200), dir(m.gap200)), row('과열 정도(RSI)', m.rsi.toFixed(0) + (m.rsi > 70 ? ' 과열' : m.rsi < 30 ? ' 많이 내림' : ' 보통')),
       row('최근 흔들림(연)', `${(m.vol20 * 100).toFixed(0)}%, 평소 ${(m.vol1y * 100).toFixed(0)}%`), row('아래쪽 지지', lv(m.support)), row('위쪽 저항', lv(m.resist)), t('p', `${D.M.date} 마감 기준입니다. 지지와 저항의 횟수는 최근 1년 동안 멈춘 횟수입니다.`, 'mut'))];
 }
-function inv() {
-  const v = D.L.funds[sym].invest, s = D.M.funds[sym].splits, n = mine(), side = (l, e) => { const a = n.filter(x => x.e === e); return a.length ? el('details', {}, t('summary', `${l} 기사 ${a.length}건`), a.map(x => art(x))) : null; };
-  return [sec('', t('h2', `${sym} 투자 분석`), t('span', '투자 환경: ' + ENV[v.env], 'tag'), t('p', v.summary, 'verdict'), t('h3', '좋은 점'), ul(v.pros), t('h3', '위험한 점'), ul(v.risks), t('h3', '앞으로 확인할 조건'), ul(v.watch), side('좋은 영향', 'plus'), side('나쁜 영향', 'minus'),
+/* 투자: 같은 종목을 뉴스·이슈·동향 관점과 차트 관점으로 나눠 본다 */
+const SEG = [['news', '뉴스·이슈·동향'], ['chart', '차트'], ['all', '종합']], TREND = ['시장 흐름', '금리·물가', '경기·고용'];
+const tilt = v => !v ? '비김' : (v > 0 ? '좋은 소식이 ' : '나쁜 소식이 ') + (Math.abs(v) > 3 ? '더 강함' : '조금 더 강함');
+function invNews() {
+  const f = D.L.funds[sym], d = D.L.dawn, h = f.outlook.h, N = D.L.market.news, by = new Map(h['21'].by || []), n = mine().map(x => [x, by.get(N.indexOf(x))]).sort((a, b) => Math.abs(b[1] || 0) - Math.abs(a[1] || 0));
+  const cnt = e => n.filter(([x]) => x.e === e).length, box = (l, p, a) => sec('', t('h2', `${l} ${a.length}건`), t('p', p, 'mut'), a.length ? a.map(([x, v]) => art(x, v, true)) : t('p', '지금은 해당하는 기사가 없습니다.'));
+  return [sec('', t('h2', `${sym} 뉴스·이슈·동향 관점`), t('p', tilt(h['21'].news), 'verdict'), d?.note?.[sym] && t('p', d.note[sym]), row('좋은 영향 / 나쁜 영향 / 엇갈림', `${cnt('plus')} / ${cnt('minus')} / ${cnt('mixed')}건`), t('h3', '기사가 오를 확률을 움직인 폭'), HZ.map(([k, l]) => row(l, h[k].news ? sg(h[k].news) + '%p' : '0', dir(h[k].news)))),
+    box('뉴스·이슈', '기업, 반도체, 투자, 지수 구성에 관한 소식입니다.', n.filter(([x]) => !TREND.includes(x.k))), box('시장·경제 동향', '시장 흐름, 금리와 물가, 경기에 관한 소식입니다.', n.filter(([x]) => TREND.includes(x.k))),
+    sec('', t('p', '기사 앞의 %p는 1개월 확률을 움직인 폭입니다. 숫자가 없으면 영향이 거의 없거나 엇갈린 기사입니다.', 'mut'))];
+}
+function invChart() {
+  const c = D.L.funds[sym].chart, h = D.L.funds[sym].outlook.h, m = D.M.funds[sym], near = (a, w) => a.length ? `${pc(a[0][0])} (${a[0][1]}번 ${w})` : '없음';
+  return [sec('', t('h2', `${sym} 차트 관점`), t('p', LEAN[c.lean], 'verdict'), t('p', c.verdict), row('해석의 확신', c.conf), row('1개월 확률을 움직인 폭', h['21'].ai ? sg(h['21'].ai) + '%p' : '0', dir(h['21'].ai)), t('h3', '그렇게 보는 근거'), ul(c.why), t('h3', '반대 신호'), ul(c.against)),
+    sec('', t('h2', '확인할 가격대'), row('가까운 지지', near(m.support, '멈춤')), row('가까운 저항', near(m.resist, '막힘')), row('200일 평균선 대비', pc(m.gap200), dir(m.gap200)), t('h3', '해석이 틀렸다고 볼 가격'), el('p', {}, t('b', `${D.L.date} 종가에서 ${pc(c.invalid.pct)}. `), c.invalid.text), t('p', `${D.M.date} 마감 기준이며 장중 움직임은 들어 있지 않습니다.`, 'mut'), el('button', {className: 'more', onclick: () => { tab = 'chart'; draw(); scrollTo(0, 0); }}, '계산된 지표 모두 보기'))];
+}
+function invAll() {
+  const f = D.L.funds[sym], v = f.invest, x = f.outlook.h['21'], s = D.M.funds[sym].splits;
+  return [sec('', t('h2', `${sym} 종합`), t('span', '투자 환경: ' + ENV[v.env], 'tag'), t('p', v.summary, 'verdict'), row('뉴스·이슈·동향', tilt(x.news), dir(x.news)), row('차트', LEAN[f.chart.lean], f.chart.lean === 'up' ? 'up' : f.chart.lean === 'down' ? 'dn' : ''), row('1개월 뒤 오를 확률', x.up + '%'), t('h3', '좋은 점'), ul(v.pros), t('h3', '위험한 점'), ul(v.risks), t('h3', '앞으로 확인할 조건'), ul(v.watch),
       t('p', "'우호'는 지금 사라는 뜻이 아닙니다. 소득, 비상금, 돈이 필요한 시기는 AI가 모르므로 최종 판단은 직접 하셔야 합니다.", 'mut')),
     sec('', t('h2', '한 달 예산을 나눠 샀다면'), row('매주 4번에 나눠 사기', `평균 ${pc(s.week4.avg, 2)}`), row('5% 떨어지면 사기', `평균 ${pc(s.dip5.avg, 2)}`), t('p', `매달 첫날 한 번에 산 것과 비교해 같은 돈으로 얼마나 더 샀는지입니다. 과거 ${s.week4.n}개월 자료이며, 0에 가까우면 차이가 거의 없다는 뜻입니다.`, 'mut'))];
 }
+const inv = () => [el('div', {className: 'seg', role: 'group', ariaLabel: '투자 분석 관점'}, SEG.map(([k, l]) => el('button', {ariaPressed: String(seg === k), onclick: () => { seg = k; draw(); scrollTo(0, 0); }}, l))), ...({news: invNews, chart: invChart, all: invAll})[seg]()];
 function news() {
   const n = mine(), s = D.M.score, o = s.open;
   return [sec('', t('h2', `${sym} 관련 뉴스 ${n.length}건`), n.map(x => art(x, null, true))),
