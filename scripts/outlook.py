@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""1개월~3년 전망. 과거 하루 수익률을 묶음으로 다시 뽑아 수천 개의 앞날을 만들고 분포를 읽는다.
+"""1개월~2년 전망. 과거 하루 수익률을 묶음으로 다시 뽑아 수천 개의 앞날을 만들고 분포를 읽는다.
 
 뉴스 점수는 '그 시점까지의 자료만' 써서 과거를 다시 예측해 본 뒤, 도움이 된 기간에만 반영한다.
 """
@@ -7,8 +7,8 @@ import math
 import random
 from bisect import bisect_left
 
-H = [(21, "1개월"), (126, "6개월"), (252, "1년"), (756, "3년")]
-VOL_W = {21: 1.0, 126: .6, 252: .4, 756: .1}  # 최근 변동성을 얼마나 믿을지: 멀수록 장기 평균으로
+H = [(21, "1개월"), (126, "6개월"), (252, "1년"), (378, "1년 6개월"), (504, "2년")]
+VOL_W = {21: 1.0, 126: .6, 252: .4, 378: .3, 504: .2}  # 최근 변동성을 얼마나 믿을지: 멀수록 장기 평균으로
 GROWTH = {"hist": 1.0, "half": .5, "zero": 0.0}
 BLOCK = 63
 FAMILY = {"QLD": ("QQQ", 2), "TQQQ": ("QQQ", 3), "AIQ": ("QQQ", None)}
@@ -219,7 +219,7 @@ def grade(log, series):
         if i >= len(days) or days[i] != e["date"]:
             continue
         for h, lo, hi in e["q"]:
-            if i + h < len(c):
+            if h in out and i + h < len(c):  # 예전 기간의 기록은 건너뛴다
                 out[h]["n"] += 1
                 out[h]["hit"] += lo <= c[i + h] / c[i] - 1 <= hi
     return [{"name": n, **out[h]} for h, n in H]

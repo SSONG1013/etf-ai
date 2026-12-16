@@ -81,7 +81,7 @@ def main():
         fx = []
     out = ROOT / "data" / "metrics.json"
     old = json.loads(out.read_text("utf-8")) if out.exists() else {}
-    if old.get("date") == days.pop():
+    if old.get("date") == days.pop() and os.environ.get("FORCE") != "true":
         print("새 마감 자료가 없습니다.", old["date"])
         return
     m = build(bars, fx)

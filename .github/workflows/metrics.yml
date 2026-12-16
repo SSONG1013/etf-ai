@@ -4,6 +4,11 @@ on:
     - cron: "5 23 * * 1-5"
     - cron: "35 0 * * 2-6"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "같은 날짜라도 다시 계산"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency: metrics
@@ -16,6 +21,7 @@ jobs:
       - name: 마감 시세로 지표 계산
         env:
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
+          FORCE: ${{ inputs.force }}
         run: python3 scripts/metrics.py
       - name: 저장
         run: |

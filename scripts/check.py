@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
-ROOM = {"21": 10, "126": 12, "252": 12, "756": 10}  # 과거 확률에서 벗어날 수 있는 폭(%p)
+ROOM = {"21": 10, "126": 12, "252": 12, "378": 12, "504": 10}  # 과거 확률에서 벗어날 수 있는 폭(%p)
 ORDERS = re.compile(r"(매수|매도)\s*(하세요|하십시오|추천|권장)|사세요|파세요|반드시 오|무조건|확실히 (오|내)")
 PRICE = re.compile(r"\$\s*\d|\d[\d,.]*\s*달러(?!\s*(규모|어치))")
 
@@ -59,6 +59,8 @@ def check(a, m):
                 bad(s + ".chart.invalid.pct", "강함이면 음수, 약함이면 양수이고 0.5~40% 사이여야 함")
             o = f["outlook"]
             text(s + ".outlook.summary", o["summary"], 20, 320)
+            if set(o["h"]) != set(ROOM):
+                bad(s + ".outlook.h", "기간은 " + ", ".join(ROOM) + "이어야 함")
             for h, room in ROOM.items():
                 x, base = o["h"][h], round(g["outlook"][h]["up"] * 100)
                 if x["base"] != base:

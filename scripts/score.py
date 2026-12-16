@@ -3,7 +3,7 @@
 import json
 import math
 
-H = (21, 126, 252, 756)
+H = (21, 126, 252, 378, 504)
 PLAN = {"good": (0,), "mid": (0, 10), "caution": (0, 10, 20)}  # 가상 실험: 환경이 나쁠수록 나눠 산다
 
 
@@ -34,8 +34,8 @@ def score(folder, series):
         idx = []
         for a in runs:
             for s, f in a["funds"].items():
-                i, c, o = pos[s].get(a["date"]), series[s][1], f["outlook"]["h"][str(h)]
-                if i is None or i + h >= len(c):
+                i, c, o = pos[s].get(a["date"]), series[s][1], f["outlook"]["h"].get(str(h))
+                if o is None or i is None or i + h >= len(c):
                     continue
                 y = c[i + h] > c[i]
                 ai, base, n = ai + (o["up"] / 100 - y) ** 2, base + (o["base"] / 100 - y) ** 2, n + 1
