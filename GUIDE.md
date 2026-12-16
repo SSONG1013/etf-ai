@@ -43,3 +43,12 @@
 
 ## 마무리
 `python3 scripts/check.py analysis/날짜.json`이 기사 조정과 최종 확률을 계산해 파일에 넣고 검사한다. 출력된 확률을 보고 outlook.summary를 맞춘 뒤 다시 실행한다. "통과"가 될 때까지 고친 뒤 `python3 scripts/publish.py analysis/날짜.json`을 실행하고 `analysis` 폴더만 커밋한다.
+
+## 새벽 보충 (한국시간 새벽 4시쯤, 미국 장중)
+마감 분석을 새로 쓰지 않는다. 마지막 마감 뒤에 나온 기사로 **기사 조정만** 다시 계산해 `analysis/dawn.json`에 올린다. 다음 마감 분석이 올라오면 앱에서 저절로 사라진다.
+
+1. `data/live.json`의 `open`이 false면 휴장이므로 아무것도 올리지 않는다.
+2. 초안(저장소 밖, 예: `/tmp/dawn.json`)을 쓴다. 형식: `{"model": "모델 이름", "summary": "밤사이 달라진 점 2~3문장(30자 이상)", "note": {"QQQ": "한 줄", "QLD": "", "TQQQ": "", "SPY": "", "AIQ": ""}, "news": [위와 같은 형식 6~12개]}`
+3. `news`에는 `analysis/latest.json`의 기사 중 아직 유효한 것을 원래 날짜와 점수로 남기고 새 기사를 더한다. 12개를 넘으면 세기와 영향이 작은 것부터 뺀다.
+4. 장중에 이미 주가가 움직인 만큼은 새 소식이 아니다. 움직임 자체를 근거로 점수를 주지 않는다. 새 소식이 없으면 없다고 쓰고 기사를 그대로 둔다.
+5. `python3 scripts/dawn.py /tmp/dawn.json`이 "통과"가 될 때까지 고친다. `summary`와 `note`의 숫자는 출력된 값과 맞춘다. 장중 값은 바뀌므로 "몇 시 기준"이라고 쓴다.
