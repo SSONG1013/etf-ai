@@ -1,6 +1,6 @@
 {
  "date": "2026-12-15",
- "made": "2026-12-16T13:50Z",
+ "made": "2026-12-16T14:30Z",
  "funds": {
   "QQQ": {
    "ret": {
@@ -1037,31 +1037,36 @@
     "n": 0,
     "ep": 0,
     "ai": null,
-    "base": null
+    "base": null,
+    "news": null
    },
    "126": {
     "n": 0,
     "ep": 0,
     "ai": null,
-    "base": null
+    "base": null,
+    "news": null
    },
    "252": {
     "n": 0,
     "ep": 0,
     "ai": null,
-    "base": null
+    "base": null,
+    "news": null
    },
    "378": {
     "n": 0,
     "ep": 0,
     "ai": null,
-    "base": null
+    "base": null,
+    "news": null
    },
    "504": {
     "n": 0,
     "ep": 0,
     "ai": null,
-    "base": null
+    "base": null,
+    "news": null
    }
   },
   "chart": {
