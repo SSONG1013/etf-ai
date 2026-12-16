@@ -40,4 +40,5 @@ if __name__ == "__main__":
         s["do"] = "full" if s["metrics"] == s["last"] else "wait"
     else:
         s["do"] = "live" if s["open"] else "closed" if s["break"] else "none"
+    s["hours"] = round((datetime.strptime(s["opens"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)).total_seconds() / 3600, 1)  # 개장까지 남은 시간
     print(json.dumps(s, ensure_ascii=False))

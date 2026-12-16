@@ -77,7 +77,7 @@ def fund(sym, bars, look):
             "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
             "past": a["past"], "splits": splits(c),
-            "outlook": look, "gap": gap.stats(bars)}
+            "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True)}
 
 
 def build(bars, fx):

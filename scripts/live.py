@@ -5,6 +5,7 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 
+import market_day
 from metrics import ORDER, ROOT, get
 
 
@@ -23,7 +24,13 @@ if __name__ == "__main__":
     token = os.environ.get("TIINGO_TOKEN", "").strip()
     if not token:
         sys.exit("TIINGO_TOKEN 비밀값이 없습니다.")
-    rows = get("https://api.tiingo.com/iex/?tickers=" + ",".join(ORDER).lower(), {"Authorization": "Token " + token, "Content-Type": "application/json"})
-    d = build(rows, datetime.now(timezone.utc))
+    head, now = {"Authorization": "Token " + token, "Content-Type": "application/json"}, datetime.now(timezone.utc)
+    rows = get("https://api.tiingo.com/iex/?tickers=" + ",".join(ORDER).lower(), head)
+    last = market_day.status(now)["last"]
+    day = get(f"https://api.tiingo.com/tiingo/daily/qqq/prices?startDate={last}&endDate={last}", head)
+    q = next((r.get("prevClose") for r in rows if r["ticker"].upper() == "QQQ"), None)
+    ok = bool(day and q and abs(q / day[0]["close"] - 1) < .0005)  # 비교 기준이 정말 직전 마감인지 확인
+    d = build(rows if ok else [], now)
+    d["last"] = last
     (ROOT / "data" / "live.json").write_text(json.dumps(d, indent=1), "utf-8")
     print(d)
