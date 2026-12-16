@@ -30,7 +30,7 @@ def score(folder, series):
     res = {"runs": len(runs), "since": runs[0]["date"] if runs else None, "up": {}, "chart": None, "paper": {}}
     pos = {s: {d: i for i, d in enumerate(v[0])} for s, v in series.items()}
     for h in H:
-        ai = base = n = 0
+        ai = base = news = n = 0
         idx = []
         for a in runs:
             for s, f in a["funds"].items():
@@ -39,9 +39,10 @@ def score(folder, series):
                     continue
                 y = c[i + h] > c[i]
                 ai, base, n = ai + (o["up"] / 100 - y) ** 2, base + (o["base"] / 100 - y) ** 2, n + 1
+                news += ((o["base"] + o.get("news", 0)) / 100 - y) ** 2
                 idx.append(i if s == "QQQ" else -1)
         ep = independent(sorted(i for i in idx if i >= 0), h)
-        res["up"][str(h)] = {"n": n, "ep": ep, "ai": ai / n if n else None, "base": base / n if n else None}
+        res["up"][str(h)] = {"n": n, "ep": ep, "ai": ai / n if n else None, "base": base / n if n else None, "news": news / n if n else None}
     ok = n = 0
     for a in runs:
         for s, f in a["funds"].items():

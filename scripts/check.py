@@ -5,9 +5,11 @@ import re
 import sys
 from pathlib import Path
 
+import news as N
+
 ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
-ROOM = {"21": 10, "126": 12, "252": 12, "378": 12, "504": 10}  # 과거 확률에서 벗어날 수 있는 폭(%p)
+ROOM = N.AI
 KINDS = ("시장 흐름", "금리·물가", "AI·반도체", "실적·투자", "지수·상품", "경기·고용", "기타")
 ORDERS = re.compile(r"(매수|매도)\s*(하세요|하십시오|추천|권장)|사세요|파세요|반드시 오|무조건|확실히 (오|내)")
 PRICE = re.compile(r"\$\s*\d|\d[\d,.]*\s*달러(?!\s*(규모|어치))")
@@ -40,13 +42,21 @@ def check(a, m):
             bad("market.news", "6~12개여야 함")
         if len({x["u"] for x in news}) < 5:
             bad("market.news", "서로 다른 기사 주소가 5개 이상이어야 함")
-        for i, x in enumerate(a["market"]["news"]):
+        if not {"plus", "minus"} <= {x["e"] for x in news}:
+            bad("market.news", "좋은 쪽과 나쁜 쪽 기사가 모두 있어야 함")
+        for i, x in enumerate(news):
             text(f"news[{i}].t", x["t"], 10, 260, False)
             text(f"news[{i}].w", x["w"], 8, 220)
             if not re.match(r"^https://[^\s]+$", x["u"]) or not x["s"]:
                 bad(f"news[{i}]", "출처 이름과 https 주소 필요")
             if x["e"] not in ("plus", "minus", "mixed") or x["k"] not in KINDS:
                 bad(f"news[{i}]", "e 또는 k 값 오류")
+            if type(x["z"]) is not int or not 0 <= x["z"] <= 3 or x["r"] not in N.REACH:
+                bad(f"news[{i}]", "z는 0~3, r은 short/mid/long")
+            elif x["k"] == "시장 흐름" and x["z"] > 1:
+                bad(f"news[{i}].z", "시장 흐름 기사는 이미 주가에 들어 있으므로 0~1만 가능")
+            elif x["e"] == "mixed" and x["z"]:
+                bad(f"news[{i}].z", "엇갈림이면 0이어야 함")
             if not re.match(r"^\d{4}-\d\d-\d\d$", x["d"]) or x["d"] > a["made"][:10]:
                 bad(f"news[{i}].d", "기사 날짜가 필요하고 분석일보다 늦을 수 없음")
             if x["f"] != "all" and not set(x["f"].split(",")) <= set(ORDER):
@@ -73,18 +83,16 @@ def check(a, m):
                 x, base = o["h"][h], round(g["outlook"][h]["up"] * 100)
                 if x["base"] != base:
                     bad(f"{s}.outlook.{h}.base", f"지표의 과거 확률 {base}을 그대로 적을 것")
-                if not isinstance(x["up"], int) or abs(x["up"] - base) > room:
-                    bad(f"{s}.outlook.{h}.up", f"정수이고 과거 확률 {base}에서 ±{room} 안이어야 함")
-                src = x["src"]
-                if not 1 <= len(src) <= 3 or any(not isinstance(j, int) or not 0 <= j < len(news) for j in src):
-                    bad(f"{s}.outlook.{h}.src", "market.news의 번호(0부터) 1~3개여야 함")
-                elif any(news[j]["f"] != "all" and s not in news[j]["f"].split(",") for j in src):
-                    bad(f"{s}.outlook.{h}.src", "이 종목과 관련 없는 기사를 연결함")
+                if type(x["ai"]) is not int or abs(x["ai"]) > room:
+                    bad(f"{s}.outlook.{h}.ai", f"기사 밖의 근거로 움직인 폭. 정수이고 ±{room} 안이어야 함")
+                n, by = N.effect(news, s, h, a["made"])
+                if x["news"] != n or x["by"] != by or x["up"] != max(1, min(99, base + n + x["ai"])):
+                    bad(f"{s}.outlook.{h}", "기사 조정이 공식과 다름. check.py를 다시 실행할 것")
                 for k in ("good", "mid", "bad"):
                     text(f"{s}.outlook.{h}.{k}", x[k], 8, 200)
-            d = o["h"]["21"]["up"] - o["h"]["21"]["base"]
-            if (c["lean"] == "up" and d <= 0) or (c["lean"] == "down" and d >= 0) or (c["lean"] == "flat" and abs(d) > 2):
-                bad(s + ".chart.lean", "1개월 확률 조정 방향과 맞아야 함 (up이면 +, down이면 -, flat이면 ±2 이내)")
+            d = o["h"]["21"]["ai"]
+            if (c["lean"] == "up" and d <= 0) or (c["lean"] == "down" and d >= 0) or (c["lean"] == "flat" and abs(d) > 1):
+                bad(s + ".chart.lean", "1개월 ai 조정 방향과 맞아야 함 (up이면 +, down이면 -, flat이면 ±1 이내)")
             v = f["invest"]
             if v["env"] not in ("good", "mid", "caution"):
                 bad(s + ".invest.env", "good/mid/caution 중 하나")
@@ -99,6 +107,14 @@ def check(a, m):
 
 if __name__ == "__main__":
     p = Path(sys.argv[1])
-    e = check(json.loads(p.read_text("utf-8")), json.loads((ROOT / "data" / "metrics.json").read_text("utf-8")))
+    a, m = (json.loads(x.read_text("utf-8")) for x in (p, ROOT / "data" / "metrics.json"))
+    try:
+        p.write_text(json.dumps(N.fill(a, m), ensure_ascii=False, indent=1), "utf-8")  # 기사 조정과 최종 확률을 계산해 넣는다
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        print("기사 조정을 계산하지 못함:", repr(e))
+    e = check(a, m)
+    if not e:
+        for s, f in a["funds"].items():
+            print(s, " ".join(f"{h}: {x['base']}{x['news']:+d}{x['ai']:+d}={x['up']}" for h, x in f["outlook"]["h"].items()))
     print("\n".join(e) if e else "통과")
     sys.exit(bool(e))
