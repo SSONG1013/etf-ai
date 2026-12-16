@@ -1,6 +1,6 @@
 'use strict';
-const RAW = 'https://raw.githubusercontent.com/SSONG1013/etf-ai/main/', ORDER = ['QQQ', 'QLD', 'TQQQ', 'SPY', 'AIQ'];
-const NAME = {QQQ: '나스닥 100', QLD: '나스닥 100 2배', TQQQ: '나스닥 100 3배', SPY: 'S&P 500', AIQ: '인공지능·빅데이터'};
+const RAW = 'https://raw.githubusercontent.com/SSONG1013/etf-ai/main/', ORDER = ['QQQ', 'SPY', 'AIQ'];
+const NAME = {QQQ: '나스닥 100', SPY: 'S&P 500', AIQ: '인공지능·빅데이터'};
 const HZ = [['21', '1개월'], ['126', '6개월'], ['252', '1년'], ['378', '1년 6개월'], ['504', '2년']];
 const TABS = [['now', '지금'], ['look', '전망'], ['chart', '차트'], ['inv', '투자'], ['news', '뉴스']];
 const LEAN = {up: '평소보다 강함', flat: '평소 수준', down: '평소보다 약함'}, ENV = {good: '우호', mid: '중립', caution: '주의'}, EF = {plus: ['좋은 영향', 'up'], minus: ['나쁜 영향', 'dn'], mixed: ['엇갈림', '']};

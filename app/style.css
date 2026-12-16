@@ -9,7 +9,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webki
 a{color:var(--ac)}.mut,small{color:var(--mut)}small,.mut{font-size:14px}.up{color:var(--up)}.dn{color:var(--dn)}.num{font-variant-numeric:tabular-nums}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px 8px}header p{font-size:13px;color:var(--mut)}header p.old{color:var(--up)}
 #sync{border:1px solid var(--ln);border-radius:8px;padding:0 13px;min-height:44px;flex:none;font-size:15px}#sync:disabled{opacity:.5}
-#funds{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-bottom:1px solid var(--ln);padding:0 8px}
+#funds{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-bottom:1px solid var(--ln);padding:0 8px}
 #funds button{padding:7px 0 6px;min-height:52px;line-height:1.3;border-bottom:3px solid transparent;font-weight:600}#funds small{display:block;font-weight:400;font-size:13px}
 #funds [aria-pressed=true]{border-color:var(--ac)}#funds .up{color:var(--up)}#funds .dn{color:var(--dn)}
 #tabs{position:fixed;inset:auto 0 0;z-index:3;display:grid;grid-template-columns:repeat(5,1fr);background:var(--pn);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
