@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -q "numpy>=2,<3"
       - name: 마감 시세로 지표 계산
         env:
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}

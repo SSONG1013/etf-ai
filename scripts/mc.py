@@ -110,7 +110,7 @@ def crps(x, y):
     return float(np.abs(x - y).mean() - ((2 * np.arange(1, n + 1) - n - 1) * x).sum() / n ** 2)
 
 
-def summary(x, se, b, h):
+def summary(x):
     q = np.quantile(x, [.1, .25, .5, .75, .9])
     d = dict(zip(("p10", "p25", "p50", "p75", "p90"), (np.exp(q) - 1).tolist()))
     d["up"] = float((x > 0).mean())

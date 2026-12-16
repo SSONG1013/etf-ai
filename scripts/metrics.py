@@ -8,11 +8,13 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import mc
 import outlook
 import ta
 from score import score
 
 ROOT = Path(__file__).resolve().parent.parent
+SIMS = 100000
 ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
 
 
@@ -39,29 +41,51 @@ def splits(c):
     return {k: {"n": len(v), "avg": sum(v) / len(v), "better": sum(x > 0 for x in v) / len(v), "worst": min(v), "best": max(v)} for k, v in out.items()}
 
 
-def fund(sym, bars, series):
+def forecasts(series, sims=None):
+    """몬테카를로로 기간별 분포를 구한다. 같은 지수를 따르는 상품은 같은 앞날을 함께 쓴다."""
+    sims, f = sims or SIMS, ROOT / "data" / "backtest.json"
+    bt = json.loads(f.read_text("utf-8")) if f.exists() else {"use": "A", "table": {}}
+    use, out = bt["use"], {}
+    for base, group in (("QQQ", ("QQQ", "QLD", "TQQQ", "AIQ")), ("SPY", ("SPY",))):
+        r, legs = mc.rets(series[base][1]), {}
+        for s in group:
+            m = outlook.model(s, series)
+            legs[s] = (m["beta"], m["cost"], m["resid"])
+        res, se = mc.simulate(use, r, legs, sims), mc.drift_se(r)
+        for s in group:
+            out[s] = {}
+            for h in mc.H:
+                d = mc.summary(res[s][h])
+                d["lo"], d["hi"] = mc.up_range(res[s][h], se, legs[s][0], h)
+                t = bt["table"].get(use, {}).get(s, {}).get(str(h))
+                d["cover"] = {"n": t["n"], "ep": t["ep"], "hit": t["cover"]} if t else None
+                out[s][str(h)] = d
+    return out, {"use": use, "name": mc.NAMES[use], "sims": sims, "tested": bt.get("date"), "ratio": bt.get("ratio")}
+
+
+def fund(sym, bars, look):
     a, c = ta.analyse(bars), [b[4] for b in bars]
     last, ret = c[-1], lambda n: c[-1] / c[-1 - n] - 1 if len(c) > n else None
     m50, m200, r = ta.sma(c, 50), ta.sma(c, 200), ta.rsi(c)
     lg = [math.log(y / x) for x, y in zip(c[-253:], c[-252:])]
     vol = lambda v: math.sqrt(sum(x * x for x in v) / len(v) * 252)
     v20, v1y = sum(b[5] for b in bars[-20:]) / 20, sum(b[5] for b in bars[-252:]) / 252
-    rep = outlook.report(sym, series, [])
     return {"ret": {"d1": ret(1), "w1": ret(5), "m1": ret(21), "m3": ret(63), "m6": ret(126), "y1": ret(252)},
             "gap50": last / m50[-1] - 1, "gap200": last / m200[-1] - 1, "cross": m50[-1] > m200[-1],
             "slope200": m200[-1] / m200[-22] - 1, "peak": last / max(c) - 1, "low52": last / min(c[-252:]) - 1,
             "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
             "past": a["past"], "splits": splits(c),
-            "outlook": {str(x["days"]): {**{k: x["price"][k] for k in ("p10", "p25", "p50", "p75", "p90", "half")}, "up": x["price"]["up"], "cover": x["cover"]} for x in rep["rows"]}}
+            "outlook": look}
 
 
 def build(bars, fx):
     series = {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()}
     f = [v for _, v in fx]
+    look, info = forecasts(series)
     back = lambda n: f[-1] / f[-1 - n] - 1 if len(f) > n else None
     return {"date": bars["QQQ"][-1][0], "made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-            "funds": {s: fund(s, bars[s], series) for s in ORDER},
+            "funds": {s: fund(s, bars[s], look[s]) for s in ORDER}, "mc": info,
             "krw": {"date": fx[-1][0], "m1": back(21), "m6": back(126), "y1": back(252)} if fx else None,
             "score": score(ROOT / "analysis", series)}
 
