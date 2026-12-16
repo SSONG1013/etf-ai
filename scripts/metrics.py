@@ -1,0 +1,93 @@
+# -*- coding: utf-8 -*-
+"""마감 시세로 지표를 계산해 data/metrics.json 을 만든다. 공개 저장소이므로 가격은 적지 않고 비율만 남긴다."""
+import json
+import math
+import os
+import sys
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import outlook
+import ta
+from score import score
+
+ROOT = Path(__file__).resolve().parent.parent
+ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
+
+
+def get(url, headers=None):
+    req = urllib.request.Request(url, headers={"User-Agent": "etf-ai", **(headers or {})})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())
+
+
+def bars_of(sym, token):
+    rows = get(f"https://api.tiingo.com/tiingo/daily/{sym.lower()}/prices?startDate=1993-01-01",
+               {"Authorization": "Token " + token, "Content-Type": "application/json"})
+    return [[r["date"][:10], r["adjOpen"], r["adjHigh"], r["adjLow"], r["adjClose"], r.get("adjVolume") or 0] for r in rows if r.get("adjClose")]
+
+
+def splits(c):
+    """한 달 예산을 나눠 사는 방법별로, 첫날 한 번에 산 것보다 몇 % 더 샀는지."""
+    out = {"week4": [], "dip5": []}
+    for i in range(0, len(c) - 21, 21):
+        p = c[i]
+        out["week4"].append(sum(p / c[i + k] for k in (0, 5, 10, 15)) / 4 - 1)
+        j = next((k for k in range(i + 1, i + 21) if c[k] <= p * .95), i + 20)
+        out["dip5"].append(p / c[j] - 1)
+    return {k: {"n": len(v), "avg": sum(v) / len(v), "better": sum(x > 0 for x in v) / len(v), "worst": min(v), "best": max(v)} for k, v in out.items()}
+
+
+def fund(sym, bars, series):
+    a, c = ta.analyse(bars), [b[4] for b in bars]
+    last, ret = c[-1], lambda n: c[-1] / c[-1 - n] - 1 if len(c) > n else None
+    m50, m200, r = ta.sma(c, 50), ta.sma(c, 200), ta.rsi(c)
+    lg = [math.log(y / x) for x, y in zip(c[-253:], c[-252:])]
+    vol = lambda v: math.sqrt(sum(x * x for x in v) / len(v) * 252)
+    v20, v1y = sum(b[5] for b in bars[-20:]) / 20, sum(b[5] for b in bars[-252:]) / 252
+    rep = outlook.report(sym, series, [])
+    return {"ret": {"d1": ret(1), "w1": ret(5), "m1": ret(21), "m3": ret(63), "m6": ret(126), "y1": ret(252)},
+            "gap50": last / m50[-1] - 1, "gap200": last / m200[-1] - 1, "cross": m50[-1] > m200[-1],
+            "slope200": m200[-1] / m200[-22] - 1, "peak": last / max(c) - 1, "low52": last / min(c[-252:]) - 1,
+            "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
+            "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
+            "past": a["past"], "splits": splits(c),
+            "outlook": {str(x["days"]): {**{k: x["price"][k] for k in ("p10", "p25", "p50", "p75", "p90", "half")}, "up": x["price"]["up"], "cover": x["cover"]} for x in rep["rows"]}}
+
+
+def build(bars, fx):
+    series = {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()}
+    f = [v for _, v in fx]
+    back = lambda n: f[-1] / f[-1 - n] - 1 if len(f) > n else None
+    return {"date": bars["QQQ"][-1][0], "made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+            "funds": {s: fund(s, bars[s], series) for s in ORDER},
+            "krw": {"date": fx[-1][0], "m1": back(21), "m6": back(126), "y1": back(252)} if fx else None,
+            "score": score(ROOT / "analysis", series)}
+
+
+def main():
+    token = os.environ.get("TIINGO_TOKEN", "").strip()
+    if not token:
+        sys.exit("TIINGO_TOKEN 비밀값이 없습니다. 저장소 Settings > Secrets and variables > Actions 에 넣어 주세요.")
+    bars = {s: bars_of(s, token) for s in ORDER}
+    days = {v[-1][0] for v in bars.values()}
+    if len(days) > 1:
+        sys.exit(f"종목마다 마지막 날짜가 다릅니다: {days}. 다음 실행에서 다시 시도합니다.")
+    try:
+        j = get(f"https://api.frankfurter.dev/v1/{date.today() - timedelta(days=400)}..?base=USD&symbols=KRW")
+        fx = [(d, v["KRW"]) for d, v in sorted(j["rates"].items())]
+    except (OSError, ValueError, KeyError):
+        fx = []
+    out = ROOT / "data" / "metrics.json"
+    old = json.loads(out.read_text("utf-8")) if out.exists() else {}
+    if old.get("date") == days.pop():
+        print("새 마감 자료가 없습니다.", old["date"])
+        return
+    m = build(bars, fx)
+    out.write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
+    print("지표 갱신", m["date"])
+
+
+if __name__ == "__main__":
+    main()
