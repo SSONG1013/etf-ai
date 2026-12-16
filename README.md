@@ -5,3 +5,6 @@ QQQ, QLD, TQQQ, SPY, AIQ의 차트·전망·투자 환경을 AI(Claude)가 매�
 - `data/metrics.json`: GitHub Actions가 계산한 지표. 시세 원본은 싣지 않습니다.
 - `analysis/`: 날짜별 AI 분석. 지난 분석은 고치지 않고 실제 결과로 채점합니다.
 - `GUIDE.md`: AI가 지키는 분석 원칙
+
+## 폰 화면
+`index.html`과 `app/`은 휴대폰 홈 화면에 추가해 쓰는 보기 전용 앱이다(GitHub Pages). 이 저장소의 분석을 그대로 읽으며 가격, 키, 보유 수량은 다루지 않는다.

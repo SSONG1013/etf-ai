@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://abacus.jasoncameron.dev; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ETF 분석실">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#0c1111">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#e6eaea">
+<title>AI ETF 분석실</title>
+<link rel="manifest" href="app/manifest.json">
+<link rel="apple-touch-icon" href="app/icon-180.png">
+<link rel="icon" href="app/icon-180.png">
+<link rel="stylesheet" href="app/style.css">
+</head>
+<body>
+<header><div><h1>AI ETF 분석실</h1><p id="when" role="status">분석을 받는 중입니다</p></div><button id="sync">새로받기</button></header>
+<nav id="funds" aria-label="종목"></nav>
+<main id="main"></main>
+<nav id="tabs" aria-label="화면"></nav>
+<noscript>자바스크립트를 켜야 볼 수 있습니다.</noscript>
+<script src="app/app.js" defer></script>
+</body>
+</html>

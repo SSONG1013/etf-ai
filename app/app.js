@@ -1,0 +1,126 @@
+'use strict';
+const RAW = 'https://raw.githubusercontent.com/SSONG1013/etf-ai/main/', ORDER = ['QQQ', 'QLD', 'TQQQ', 'SPY', 'AIQ'];
+const NAME = {QQQ: '나스닥 100', QLD: '나스닥 100 2배', TQQQ: '나스닥 100 3배', SPY: 'S&P 500', AIQ: '인공지능·빅데이터'};
+const HZ = [['21', '1개월'], ['126', '6개월'], ['252', '1년'], ['378', '1년 6개월'], ['504', '2년']];
+const TABS = [['now', '지금'], ['look', '전망'], ['chart', '차트'], ['inv', '투자'], ['news', '뉴스']];
+const LEAN = {up: '평소보다 강함', flat: '평소 수준', down: '평소보다 약함'}, ENV = {good: '우호', mid: '중립', caution: '주의'}, EF = {plus: ['좋은 영향', 'up'], minus: ['나쁜 영향', 'dn'], mixed: ['엇갈림', '']};
+const $ = s => document.querySelector(s);
+const el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const t = (g, s, c = '') => el(g, {className: c}, s);
+const sg = (v, n = 0) => { const a = Math.abs(v).toFixed(n); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a; };
+const pc = (v, n = 1) => v == null ? '-' : sg(v * 100, n) + '%';
+const dir = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const at = z => new Date(z.replace(/(\d\d:\d\d)Z$/, '$1:00Z'));
+const kst = z => { const s = new Date(+at(z) + 324e5).toISOString(); return `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일 ${s.slice(11, 16)}`; };
+const mem = {get(k) { try { return localStorage.getItem('etf.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('etf.' + k, v); } catch { /* 저장이 막힌 브라우저 */ } }};
+let D = null, raw = '', sym = ORDER.includes(mem.get('sym')) ? mem.get('sym') : 'QQQ', tab = 'now', last = 0, busy = false, views = [];
+
+async function get(p, ms = 12000) {
+  for (const b of [RAW, './']) {
+    const c = new AbortController(), w = setTimeout(() => c.abort(), ms);
+    try { const r = await fetch(`${b}${p}?t=${Date.now()}`, {signal: c.signal, cache: 'no-store'}); if (r.ok) return await r.json(); if (r.status === 404) return null; } catch { /* 다음 주소로 */ } finally { clearTimeout(w); }
+  }
+  throw new Error('연결 실패');
+}
+/* 새벽·저녁 보충은 같은 마감 분석을 바탕으로 할 때만 겹쳐 보여준다 */
+function join(L, M, W) {
+  if (!L?.funds || !M?.funds) throw new Error('자료 오류');
+  if (W && W.date === L.date && W.made > L.made) {
+    L.dawn = W; L.market = {summary: W.summary, news: W.news};
+    for (const s in W.up) for (const h in W.up[s]) if (L.funds[s]?.outlook.h[h]) Object.assign(L.funds[s].outlook.h[h], W.up[s][h]);
+  }
+  return {L, M};
+}
+async function load() {
+  if (busy) return;
+  busy = true; $('#sync').disabled = true;
+  try {
+    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json'].map(p => get(p)));
+    const keep = JSON.stringify(r); last = Date.now();
+    if (keep === raw && D && !D.off) { busy = false; $('#sync').disabled = false; return; } // 바뀐 것이 없으면 읽던 화면을 그대로 둔다
+    D = join(...r); D.off = false; raw = keep; mem.set('data', keep);
+  } catch {
+    if (!D) try { D = join(...JSON.parse(mem.get('data'))); } catch { D = null; }
+    if (D) D.off = true;
+  }
+  busy = false; $('#sync').disabled = false; draw();
+}
+const title = d => !d.closed ? (+kst(d.made).split(' ')[2].slice(0, 2) < 8 ? '새벽 보충' : '장중 보충') : d.break === false ? '저녁 업데이트' : '휴장일 뉴스';
+const ul = a => el('ul', {}, a.map(x => t('li', x)));
+const row = (a, b, c = '') => el('div', {className: 'row'}, t('span', a), t('b', b, 'num ' + c));
+const art = (x, v, full) => el('div', {className: 'art'}, el('small', {}, v != null ? t('b', sg(v, 1) + '%p ', dir(v)) : '', t('b', EF[x.e]?.[0] || '', EF[x.e]?.[1]), ` ${x.k} · ${+x.d.slice(5, 7)}월 ${+x.d.slice(8)}일`), t('p', x.t), full && t('p', '왜 중요한가: ' + x.w, 'mut'),
+  /^https:\/\//.test(x.u) ? el('a', {href: x.u, target: '_blank', rel: 'noopener noreferrer'}, x.s + '에서 보기') : t('small', x.s));
+const sec = (c, ...k) => el('section', {className: c}, ...k);
+const mine = () => D.L.market.news.filter(x => x.f === 'all' || x.f.split(',').includes(sym));
+
+function gapBox() {
+  const d = D.L.dawn; if (!d?.open) return null;
+  const o = d.open[sym], g = D.M.funds[sym][d.break === false ? 'gap1' : 'gap'], on = Date.now() > +at(d.opens);
+  return sec('', t('h2', `${sym} 개장 예측`), t('p', on ? '장이 이미 열렸습니다. 아래는 열리기 전에 만든 예측입니다.' : `다음 장은 한국시간 ${kst(d.opens)}에 열립니다.`), el('p', {className: 'big num'}, `위로 열릴 확률 ${o.up}%`),
+    row('과거 비율', o.base + '%'), row('마감 뒤 기사 영향', o.news ? sg(o.news) + '%p' : '없음', dir(o.news)), row('직전 종가와 견준 첫 가격', `${pc(o.p10)} ~ ${pc(o.p90)}`), row('가운데 값', pc(o.p50)), t('p', d.note[sym]),
+    t('p', `${g?.cover ? `이 방식을 과거에 썼다면 100번 중 ${(g.cover.hit * 100).toFixed(0)}번이 예상 폭 안에 들어왔습니다. ` : ''}첫 가격만 예측하며 그날 하루의 방향은 예측하지 않습니다.`, 'mut'));
+}
+function now() {
+  const {L} = D, d = L.dawn, f = L.funds[sym], x = f.outlook.h['21'];
+  return [sec('now', t('h2', d ? `${title(d)} ${kst(d.made)}` : `마감 분석 ${L.date}`), t('p', L.market.summary)),
+    sec('', t('h2', '한눈에 보기'), el('table', {}, el('tr', {}, ['종목', d?.move ? (d.closed ? '개장 전' : '장중') : '지난 장', '1개월', '2년', '투자 환경'].map(h => t('th', h))),
+      ORDER.map(s => { const g = L.funds[s], m = d?.move?.[s] ?? D.M.funds[s].ret.d1; return el('tr', {}, el('td', {}, el('button', {onclick: () => pick(s)}, s)), t('td', pc(m, 2), dir(m)), t('td', g.outlook.h['21'].up + '%'), t('td', g.outlook.h['504'].up + '%'), t('td', ENV[g.invest.env])); })),
+      t('p', `1개월과 2년은 지금보다 오를 확률입니다. 50%대는 동전 던지기와 비슷합니다.${d?.move ? ` 움직임은 ${kst(d.at)} 기준입니다.` : ''}`, 'mut')),
+    gapBox(),
+    d && !d.open ? sec('', t('h2', `${sym} 지금`), el('p', {className: 'big num ' + dir(d.move[sym])}, pc(d.move[sym], 2)), t('p', `직전 마감 대비, ${kst(d.at)} 기준`, 'mut'), t('p', d.note[sym]), x.prev != null && row('1개월 오를 확률', `마감 때 ${x.prev}% → ${x.up}%`)) : null];
+}
+function look() {
+  const {L, M} = D, f = L.funds[sym], m = M.date === L.date ? M.funds[sym].outlook : {}, N = L.market.news;
+  return [sec('', t('h2', `${sym} 전망`), L.dawn && t('h3', '마감 때 쓴 요약'), t('p', f.outlook.summary), t('p', '최종 확률은 과거 주가로 구한 계산값에 기사와 차트 조정을 더한 값입니다.', 'mut')),
+    ...HZ.map(([h, n]) => {
+      const x = f.outlook.h[h], g = m[h], part = (l, v) => el('span', {}, l, t('b', v ? sg(v) + '%p' : '0', dir(v))), rg = (a, b) => g ? ` (${pc(g[a], 0)} ~ ${pc(g[b], 0)})` : '';
+      return sec('', el('div', {className: 'hd'}, t('h2', n + ' 뒤 오를 확률'), t('span', x.up + '%', 'big num')), x.prev != null && x.prev !== x.up ? t('small', `마감 때 ${x.prev}%`) : null,
+        el('div', {className: 'eq num'}, el('span', {}, '계산값', t('b', x.base + '%')), part('기사', x.news), part('차트 등', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
+        el('div', {className: 'sc'}, [['나쁜 경우', 'bad', 'p10', 'p25', 'dn'], ['보통', 'mid', 'p25', 'p75', ''], ['좋은 경우', 'good', 'p75', 'p90', 'up']].map(([l, k, a, b, c]) => el('p', {}, t('b', l, c), t('small', rg(a, b), 'num'), el('br'), x[k]))),
+        x.by?.length ? el('details', {}, t('summary', `확률을 움직인 기사 ${x.by.length}건`), x.by.filter(([i]) => N[i]).map(([i, v]) => art(N[i], v))) : null);
+    }), sec('', t('p', '괄호 안은 그 경우의 수익률 폭입니다. 10번 중 2번꼴로 이 폭을 벗어날 수 있고, 1년이 넘는 전망은 맞히기 어렵습니다.', 'mut'))];
+}
+function chart() {
+  const c = D.L.funds[sym].chart, m = D.M.funds[sym], r = m.ret, lv = a => a.length ? a.slice(0, 2).map(([p, n]) => `${pc(p)} (${n}번)`).join(', ') : '없음';
+  return [sec('', t('h2', `${sym} 차트 분석`), t('p', c.verdict, 'verdict'), el('p', {}, t('span', '한 달 흐름: ' + LEAN[c.lean], 'tag'), t('span', '확신 ' + c.conf, 'tag b')), t('h3', '그렇게 보는 근거'), ul(c.why), t('h3', '반대 신호'), ul(c.against),
+      t('h3', '해석이 틀렸다고 볼 가격'), el('p', {}, t('b', `${D.L.date} 종가에서 ${pc(c.invalid.pct)}. `), c.invalid.text)),
+    sec('', t('h2', '계산된 지표'), [['하루', 'd1'], ['1개월', 'm1'], ['6개월', 'm6'], ['1년', 'y1']].map(([n, k]) => row(n + ' 수익률', pc(r[k]), dir(r[k]))), row('최고가 대비', pc(m.peak)), row('200일 평균선 대비', pc(m.gap200), dir(m.gap200)), row('과열 정도(RSI)', m.rsi.toFixed(0) + (m.rsi > 70 ? ' 과열' : m.rsi < 30 ? ' 많이 내림' : ' 보통')),
+      row('최근 흔들림(연)', `${(m.vol20 * 100).toFixed(0)}%, 평소 ${(m.vol1y * 100).toFixed(0)}%`), row('아래쪽 지지', lv(m.support)), row('위쪽 저항', lv(m.resist)), t('p', `${D.M.date} 마감 기준입니다. 지지와 저항의 횟수는 최근 1년 동안 멈춘 횟수입니다.`, 'mut'))];
+}
+function inv() {
+  const v = D.L.funds[sym].invest, s = D.M.funds[sym].splits, n = mine(), side = (l, e) => { const a = n.filter(x => x.e === e); return a.length ? el('details', {}, t('summary', `${l} 기사 ${a.length}건`), a.map(x => art(x))) : null; };
+  return [sec('', t('h2', `${sym} 투자 분석`), t('span', '투자 환경: ' + ENV[v.env], 'tag'), t('p', v.summary, 'verdict'), t('h3', '좋은 점'), ul(v.pros), t('h3', '위험한 점'), ul(v.risks), t('h3', '앞으로 확인할 조건'), ul(v.watch), side('좋은 영향', 'plus'), side('나쁜 영향', 'minus'),
+      t('p', "'우호'는 지금 사라는 뜻이 아닙니다. 소득, 비상금, 돈이 필요한 시기는 AI가 모르므로 최종 판단은 직접 하셔야 합니다.", 'mut')),
+    sec('', t('h2', '한 달 예산을 나눠 샀다면'), row('매주 4번에 나눠 사기', `평균 ${pc(s.week4.avg, 2)}`), row('5% 떨어지면 사기', `평균 ${pc(s.dip5.avg, 2)}`), t('p', `매달 첫날 한 번에 산 것과 비교해 같은 돈으로 얼마나 더 샀는지입니다. 과거 ${s.week4.n}개월 자료이며, 0에 가까우면 차이가 거의 없다는 뜻입니다.`, 'mut'))];
+}
+function news() {
+  const n = mine(), s = D.M.score, o = s.open;
+  return [sec('', t('h2', `${sym} 관련 뉴스 ${n.length}건`), n.map(x => art(x, null, true))),
+    sec('', t('h2', 'AI 성적표'), t('p', `${s.since}부터 ${s.runs}번 분석했습니다.`), HZ.map(([h, l]) => { const x = s.up[h]; return row(l + ' 확률', !x?.n ? '채점 대기' : x.ep < 12 ? `${x.n}건, 아직 이름` : x.ai < x.base ? '계산값보다 나음' : '계산값보다 못함'); }),
+      row('개장 예측', o?.n ? `${o.days}번, 폭 적중 ${(o.hit * 100).toFixed(0)}%` : '채점 대기'), t('p', '첫 채점은 첫 분석 뒤 약 한 달이 지나면 나옵니다.', 'mut'))];
+}
+const PAGE = {now, look, chart, inv, news};
+function pick(s) { sym = s; mem.set('sym', s); draw(); }
+function draw() {
+  const keep = scrollY;
+  $('#tabs').replaceChildren(...TABS.map(([k, n]) => el('button', {ariaPressed: String(tab === k), onclick: () => { tab = k; draw(); scrollTo(0, 0); }}, n)));
+  if (!D) { $('#when').textContent = busy ? '분석을 받는 중입니다' : '분석을 받지 못했습니다'; $('#main').replaceChildren(sec('', t('p', '인터넷 연결을 확인하고 새로받기를 눌러 주세요.'))); return; }
+  const {L, M} = D, d = L.dawn, made = d?.made || L.made, hours = (Date.now() - +at(made)) / 36e5, old = hours > 30;
+  $('#when').textContent = `${D.off ? '연결 안 됨, 저장된 분석 · ' : ''}${d ? title(d) : '마감 분석'} ${kst(made)}${old ? ` · ${Math.floor(hours / 24)}일 전` : ''}`; $('#when').className = old || D.off ? 'old' : '';
+  $('#funds').replaceChildren(...ORDER.map(s => { const m = d?.move?.[s] ?? M.funds[s].ret.d1; return el('button', {ariaPressed: String(s === sym), ariaLabel: `${s} ${NAME[s]} ${pc(m, 1)}`, onclick: () => pick(s)}, s, t('small', pc(m, 1), 'num ' + dir(m))); }));
+  $('#main').replaceChildren(...PAGE[tab]().filter(Boolean), el('footer', {}, t('p', '해당 사이트는 AI를 기반으로 검색된 자료입니다. 참고자료만으로 활용하시길 바랍니다.'), t('p', `${L.date} 미국 마감 자료로 ${L.model}가 분석했습니다. 매매 지시가 아닙니다.`), views.length ? t('p', `조회 오늘 ${views[0].toLocaleString()} · 누적 ${views[1].toLocaleString()}`, 'num') : null));
+  scrollTo(0, keep);
+}
+/* 조회수: 열 때마다 1씩 세는 공개 집계 서비스. 실패해도 앱은 그대로 쓴다 */
+async function count() {
+  const day = new Date(Date.now() + 324e5).toISOString().slice(0, 10), u = 'https://abacus.jasoncameron.dev/hit/ssong1013-etf-ai/';
+  try {
+    const v = await Promise.all(['d' + day, 'total'].map(async k => { const r = await fetch(u + k); if (!r.ok) throw 0; return (await r.json()).value; }));
+    if (v.every(Number.isFinite)) { views = v; if (D) draw(); }
+  } catch { /* 표시하지 않음 */ }
+}
+$('#sync').onclick = load;
+/* 홈 화면 앱은 다시 열어도 새로고침되지 않으므로, 돌아왔을 때 2분이 지났으면 새로 받는다 */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 12e4) { count(); load(); } });
+setInterval(() => { if (!document.hidden) load(); }, 6e5);
+count(); busy = true; draw(); busy = false; load();
