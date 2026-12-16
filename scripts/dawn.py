@@ -28,7 +28,7 @@ def build(draft, latest, metrics, live, now):
         return None, ["장중 자료(data/live.json)가 없거나 오래됨"]
     made = now.strftime("%Y-%m-%dT%H:%MZ")
     a = copy.deepcopy(latest)
-    a["made"], a["market"] = made, {"summary": draft["summary"], "news": draft["news"]}
+    a["made"], a["market"] = made, {k: draft[k] for k in ("summary", "view", "news") if k in draft}
     err += check(N.fill(a, metrics), metrics)
     if set(draft["note"]) != set(ORDER):
         err.append("note: 다섯 종목이 모두 있어야 함")
@@ -39,6 +39,8 @@ def build(draft, latest, metrics, live, now):
     up = {s: {h: {"news": x["news"], "by": x["by"], "up": x["up"], "prev": old[s]["outlook"]["h"][h]["up"]} for h, x in f["outlook"]["h"].items()}
           for s, f in a["funds"].items()}
     out = {"date": latest["date"], "made": made, "model": draft["model"], "summary": draft["summary"], "note": draft["note"], "closed": closed, "news": a["market"]["news"], "up": up}
+    if "view" in draft:
+        out["view"] = draft["view"]
     if fresh:
         out.update(at=live["at"], move=live["move"])
     if not closed:

@@ -5,7 +5,7 @@ const HZ = [['21', '1개월'], ['126', '6개월'], ['252', '1년'], ['378', '1�
 const TABS = [['now', '지금'], ['look', '전망'], ['chart', '차트'], ['inv', '투자'], ['news', '뉴스']];
 const LEAN = {up: '평소보다 강함', flat: '평소 수준', down: '평소보다 약함'}, ENV = {good: '우호', mid: '중립', caution: '주의'}, EF = {plus: ['좋은 영향', 'up'], minus: ['나쁜 영향', 'dn'], mixed: ['엇갈림', '']};
 const $ = s => document.querySelector(s);
-const el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.flat(Infinity).filter(x => x != null && x !== false)); return e; };
 const t = (g, s, c = '') => el(g, {className: c}, s);
 const sg = (v, n = 0) => { const a = Math.abs(v).toFixed(n); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a; };
 const pc = (v, n = 1) => v == null ? '-' : sg(v * 100, n) + '%';
@@ -26,7 +26,7 @@ async function get(p, ms = 12000) {
 function join(L, M, W) {
   if (!L?.funds || !M?.funds) throw new Error('자료 오류');
   if (W && W.date === L.date && W.made > L.made) {
-    L.dawn = W; L.market = {summary: W.summary, news: W.news};
+    L.dawn = W; L.market = {summary: W.summary, news: W.news, view: W.view};
     for (const s in W.up) for (const h in W.up[s]) if (L.funds[s]?.outlook.h[h]) Object.assign(L.funds[s].outlook.h[h], W.up[s][h]);
   }
   return {L, M};
@@ -89,13 +89,21 @@ function chart() {
 }
 /* 투자: 같은 종목을 뉴스·이슈·동향 관점과 차트 관점으로 나눠 본다 */
 const SEG = [['news', '뉴스·이슈·동향'], ['chart', '차트'], ['all', '종합']], TREND = ['시장 흐름', '금리·물가', '경기·고용'];
-const tilt = v => !v ? '비김' : (v > 0 ? '좋은 소식이 ' : '나쁜 소식이 ') + (Math.abs(v) > 3 ? '더 강함' : '조금 더 강함');
+/* 판정은 기사 점수에서 계산한다. 1개월 확률을 움직인 폭의 합이 0.5%p보다 작으면 중립 */
+const GROUP = {issue: ['뉴스·이슈', '기업, 반도체, AI 투자, 지수 구성', k => !TREND.includes(k)], trend: ['시장·경제 동향', '시장 흐름, 금리와 물가, 경기와 고용', k => TREND.includes(k)]};
+const sumBy = (g, h) => Math.round((D.L.funds[sym].outlook.h[h].by || []).reduce((v, [i, x]) => v + (D.L.market.news[i] && GROUP[g][2](D.L.market.news[i].k) ? x : 0), 0) * 10) / 10;
+const judge = g => { const v = sumBy(g, '21'), a = Math.abs(v); return a < .5 ? ['중립', '■', '', '좋은 소식과 나쁜 소식의 힘이 비슷합니다.'] : [v > 0 ? '긍정적' : '부정적', v > 0 ? '▲' : '▼', dir(v), `${v > 0 ? '좋은' : '나쁜'} 소식의 힘이 ${a >= 3 ? '뚜렷하게' : a >= 1.5 ? '꽤' : '조금'} 더 큽니다.`]; };
+const badge = g => { const [l, i, c] = judge(g); return t('span', `${i} ${l}`, 'jd ' + c); };
+const jrow = g => el('div', {className: 'row'}, t('span', GROUP[g][0]), badge(g));
 function invNews() {
-  const f = D.L.funds[sym], d = D.L.dawn, h = f.outlook.h, N = D.L.market.news, by = new Map(h['21'].by || []), n = mine().map(x => [x, by.get(N.indexOf(x))]).sort((a, b) => Math.abs(b[1] || 0) - Math.abs(a[1] || 0));
-  const cnt = e => n.filter(([x]) => x.e === e).length, box = (l, p, a) => sec('', t('h2', `${l} ${a.length}건`), t('p', p, 'mut'), a.length ? a.map(([x, v]) => art(x, v, true)) : t('p', '지금은 해당하는 기사가 없습니다.'));
-  return [sec('', t('h2', `${sym} 뉴스·이슈·동향 관점`), t('p', tilt(h['21'].news), 'verdict'), d?.note?.[sym] && t('p', d.note[sym]), row('좋은 영향 / 나쁜 영향 / 엇갈림', `${cnt('plus')} / ${cnt('minus')} / ${cnt('mixed')}건`), t('h3', '기사가 오를 확률을 움직인 폭'), HZ.map(([k, l]) => row(l, h[k].news ? sg(h[k].news) + '%p' : '0', dir(h[k].news)))),
-    box('뉴스·이슈', '기업, 반도체, 투자, 지수 구성에 관한 소식입니다.', n.filter(([x]) => !TREND.includes(x.k))), box('시장·경제 동향', '시장 흐름, 금리와 물가, 경기에 관한 소식입니다.', n.filter(([x]) => TREND.includes(x.k))),
-    sec('', t('p', '기사 앞의 %p는 1개월 확률을 움직인 폭입니다. 숫자가 없으면 영향이 거의 없거나 엇갈린 기사입니다.', 'mut'))];
+  const h = D.L.funds[sym].outlook.h, N = D.L.market.news, by = new Map(h['21'].by || []), all = mine().map(x => [x, by.get(N.indexOf(x))]).sort((a, b) => Math.abs(b[1] || 0) - Math.abs(a[1] || 0)), note = D.L.dawn?.note?.[sym];
+  const pp = v => v ? sg(v, 1) + '%p' : '0', box = g => {
+    const n = all.filter(([x]) => GROUP[g][2](x.k)), of = e => n.filter(([x]) => x.e === e), part = (l, e) => [t('h3', `${l} ${of(e).length}건`), of(e).length ? of(e).map(([x, v]) => art(x, v, true)) : t('p', '해당하는 소식이 없습니다.', 'mut')], mix = of('mixed');
+    return sec('', el('div', {className: 'hd'}, t('h2', GROUP[g][0]), badge(g)), t('p', `${sym}에는 ${judge(g)[3]}`, 'verdict'), D.L.market.view?.[g] && t('p', D.L.market.view[g]), [['21', '1개월'], ['126', '6개월'], ['252', '1년']].map(([k, l]) => row(`${l} 확률에 준 영향`, pp(sumBy(g, k)), dir(sumBy(g, k)))),
+      part('긍정적인 이유', 'plus'), part('부정적인 이유', 'minus'), mix.length ? el('details', {}, t('summary', `영향이 엇갈리는 소식 ${mix.length}건`), mix.map(([x]) => art(x, null, true))) : null);
+  };
+  return [sec('', t('h2', `${sym} 뉴스·이슈·동향 관점`), jrow('issue'), jrow('trend'), note && t('p', note, 'gapt')), box('issue'), box('trend'),
+    sec('', t('p', '긍정과 부정은 기사마다 매긴 세기를 더해 1개월 기준으로 판정합니다. 이미 나온 소식에 대한 평가이며, 주가가 그 방향으로 움직인다는 뜻은 아닙니다.', 'mut'))];
 }
 function invChart() {
   const c = D.L.funds[sym].chart, h = D.L.funds[sym].outlook.h, m = D.M.funds[sym], near = (a, w) => a.length ? `${pc(a[0][0])} (${a[0][1]}번 ${w})` : '없음';
@@ -104,7 +112,7 @@ function invChart() {
 }
 function invAll() {
   const f = D.L.funds[sym], v = f.invest, x = f.outlook.h['21'], s = D.M.funds[sym].splits;
-  return [sec('', t('h2', `${sym} 종합`), t('span', '투자 환경: ' + ENV[v.env], 'tag'), t('p', v.summary, 'verdict'), row('뉴스·이슈·동향', tilt(x.news), dir(x.news)), row('차트', LEAN[f.chart.lean], f.chart.lean === 'up' ? 'up' : f.chart.lean === 'down' ? 'dn' : ''), row('1개월 뒤 오를 확률', x.up + '%'), t('h3', '좋은 점'), ul(v.pros), t('h3', '위험한 점'), ul(v.risks), t('h3', '앞으로 확인할 조건'), ul(v.watch),
+  return [sec('', t('h2', `${sym} 종합`), t('span', '투자 환경: ' + ENV[v.env], 'tag'), t('p', v.summary, 'verdict'), jrow('issue'), jrow('trend'), row('차트', LEAN[f.chart.lean], f.chart.lean === 'up' ? 'up' : f.chart.lean === 'down' ? 'dn' : ''), row('1개월 뒤 오를 확률', x.up + '%'), t('h3', '좋은 점'), ul(v.pros), t('h3', '위험한 점'), ul(v.risks), t('h3', '앞으로 확인할 조건'), ul(v.watch),
       t('p', "'우호'는 지금 사라는 뜻이 아닙니다. 소득, 비상금, 돈이 필요한 시기는 AI가 모르므로 최종 판단은 직접 하셔야 합니다.", 'mut')),
     sec('', t('h2', '한 달 예산을 나눠 샀다면'), row('매주 4번에 나눠 사기', `평균 ${pc(s.week4.avg, 2)}`), row('5% 떨어지면 사기', `평균 ${pc(s.dip5.avg, 2)}`), t('p', `매달 첫날 한 번에 산 것과 비교해 같은 돈으로 얼마나 더 샀는지입니다. 과거 ${s.week4.n}개월 자료이며, 0에 가까우면 차이가 거의 없다는 뜻입니다.`, 'mut'))];
 }

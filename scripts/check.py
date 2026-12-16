@@ -37,6 +37,12 @@ def check(a, m):
         if a["date"] != m["date"]:
             bad("date", f"지표 날짜 {m['date']}와 달라야 할 이유가 없음")
         text("market.summary", a["market"]["summary"], 30, 400, False)
+        view = a["market"].get("view")
+        if view is not None:
+            if set(view) != {"issue", "trend"}:
+                bad("market.view", "issue와 trend가 모두 있어야 함")
+            for k, v in view.items():
+                text("market.view." + k, v, 60, 500)
         news = a["market"]["news"]
         if not 6 <= len(news) <= 12:
             bad("market.news", "6~12개여야 함")
