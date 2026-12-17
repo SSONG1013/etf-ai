@@ -60,14 +60,19 @@ function gapBox() {
     row('과거 비율', o.base + '%'), row('마감 뒤 기사 영향', o.news ? sg(o.news) + '%p' : '없음', dir(o.news)), row('직전 종가와 견준 첫 가격', `${pc(o.p10)} ~ ${pc(o.p90)}`), row('가운데 값', pc(o.p50)), t('p', d.note[sym]),
     t('p', `${g?.cover ? `이 방식을 과거에 썼다면 100번 중 ${(g.cover.hit * 100).toFixed(0)}번이 예상 폭 안에 들어왔습니다. ` : ''}첫 가격만 예측하며 그날 하루의 방향은 예측하지 않습니다.`, 'mut'));
 }
+/* 보여 줄 하루 움직임: 더 새로운 마감이 있으면 마감 값을, 아니면 장중·개장 전 값을 쓴다 */
+function move(s) {
+  const {L, M} = D, d = L.dawn, end = M.date > L.date || !d?.move;
+  return {v: end ? M.funds[s].ret.d1 : d.move[s], end, name: end ? '마감' : d.closed ? '개장 전' : '장중', when: end ? `${+M.date.slice(5, 7)}월 ${+M.date.slice(8)}일 미국 마감` : kst(d.at)};
+}
 function now() {
   const {L} = D, d = L.dawn, f = L.funds[sym], x = f.outlook.h['21'];
   return [sec('now', t('h2', d ? `${title(d)} ${kst(d.made)}` : `마감 분석 ${L.date}`), t('p', L.market.summary)),
-    sec('', t('h2', '한눈에 보기'), el('table', {}, el('tr', {}, ['종목', d?.move ? (d.closed ? '개장 전' : '장중') : '지난 장', '1개월', '2년', '투자 환경'].map(h => t('th', h))),
-      ORDER.map(s => { const g = L.funds[s], m = d?.move?.[s] ?? D.M.funds[s].ret.d1; return el('tr', {}, el('td', {}, el('button', {onclick: () => pick(s)}, s)), t('td', pc(m, 2), dir(m)), t('td', g.outlook.h['21'].up + '%'), t('td', g.outlook.h['504'].up + '%'), t('td', ENV[g.invest.env])); })),
-      t('p', `1개월과 2년은 지금보다 오를 확률입니다. 50%대는 동전 던지기와 비슷합니다.${d?.move ? ` 움직임은 ${kst(d.at)} 기준입니다.` : ''}`, 'mut')),
+    sec('', t('h2', '한눈에 보기'), el('table', {}, el('tr', {}, ['종목', move(sym).name, '1개월', '2년', '투자 환경'].map(h => t('th', h))),
+      ORDER.map(s => { const g = L.funds[s], m = move(s).v; return el('tr', {}, el('td', {}, el('button', {onclick: () => pick(s)}, s)), t('td', pc(m, 2), dir(m)), t('td', g.outlook.h['21'].up + '%'), t('td', g.outlook.h['504'].up + '%'), t('td', ENV[g.invest.env])); })),
+      t('p', `1개월과 2년은 지금보다 오를 확률입니다. 50%대는 동전 던지기와 비슷합니다.${` 움직임은 ${move(sym).when} 기준입니다.`}`, 'mut')),
     gapBox(),
-    d && !d.open ? sec('', t('h2', `${sym} 지금`), el('p', {className: 'big num ' + dir(d.move[sym])}, pc(d.move[sym], 2)), t('p', `직전 마감 대비, ${kst(d.at)} 기준`, 'mut'), t('p', d.note[sym]), x.prev != null && row('1개월 오를 확률', `마감 때 ${x.prev}% → ${x.up}%`)) : null];
+    d && !d.open ? sec('', t('h2', `${sym} 지금`), el('p', {className: 'big num ' + dir(move(sym).v)}, pc(move(sym).v, 2)), t('p', `${move(sym).when} 기준, 그 전날 마감 대비`, 'mut'), move(sym).end && t('p', `마감 뒤 새 분석을 기다리는 중입니다. 확률과 설명은 ${kst(d.made)} 분석입니다.`, 'mut'), t('p', d.note[sym]), x.prev != null && row('1개월 오를 확률', `마감 때 ${x.prev}% → ${x.up}%`)) : null];
 }
 function look() {
   const {L, M} = D, f = L.funds[sym], m = M.date === L.date ? M.funds[sym].outlook : {}, N = L.market.news;
@@ -131,7 +136,7 @@ function draw() {
   if (!D) { $('#when').textContent = busy ? '분석을 받는 중입니다' : '분석을 받지 못했습니다'; $('#main').replaceChildren(sec('', t('p', '인터넷 연결을 확인하고 새로받기를 눌러 주세요.'))); return; }
   const {L, M} = D, d = L.dawn, made = d?.made || L.made, hours = (Date.now() - +at(made)) / 36e5, old = hours > 30;
   $('#when').textContent = `${D.off ? '연결 안 됨, 저장된 분석 · ' : ''}${d ? title(d) : '마감 분석'} ${kst(made)}${old ? ` · ${Math.floor(hours / 24)}일 전` : ''}`; $('#when').className = old || D.off ? 'old' : '';
-  $('#funds').replaceChildren(...ORDER.map(s => { const m = d?.move?.[s] ?? M.funds[s].ret.d1; return el('button', {ariaPressed: String(s === sym), ariaLabel: `${s} ${NAME[s]} ${pc(m, 1)}`, onclick: () => pick(s)}, s, t('small', pc(m, 1), 'num ' + dir(m))); }));
+  $('#funds').replaceChildren(...ORDER.map(s => { const m = move(s).v; return el('button', {ariaPressed: String(s === sym), ariaLabel: `${s} ${NAME[s]} ${pc(m, 1)}`, onclick: () => pick(s)}, s, t('small', pc(m, 1), 'num ' + dir(m))); }));
   $('#main').replaceChildren(...PAGE[tab]().filter(Boolean), el('footer', {}, t('p', '해당 사이트는 AI를 기반으로 검색된 자료입니다. 참고자료만으로 활용하시길 바랍니다.'), t('p', `${L.date} 미국 마감 자료로 ${L.model}가 분석했습니다. 매매 지시가 아닙니다.`), views.length ? t('p', `조회 오늘 ${views[0].toLocaleString()} · 누적 ${views[1].toLocaleString()}`, 'num') : null));
   scrollTo(0, keep);
 }
