@@ -19,6 +19,10 @@ def rets(c):
     return c[1:] / c[:-1] - 1
 
 
+def join(a, b):
+    return np.concatenate([np.asarray(a, float), b])
+
+
 def recent_vol(r):
     w = r[-252:]
     y = e = float(np.mean(w * w))

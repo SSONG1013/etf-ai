@@ -11,6 +11,7 @@ from pathlib import Path
 import aid
 import fan
 import gap
+import longrec
 import mc
 import outlook
 import signals
@@ -49,13 +50,15 @@ def splits(c):
     return {k: {"n": len(v), "avg": sum(v) / len(v), "better": sum(x > 0 for x in v) / len(v), "worst": min(v), "best": max(v)} for k, v in out.items()}
 
 
-def forecasts(series, sims=None):
+def forecasts(series, pre=None, sims=None):
     """몬테카를로로 기간별 분포를 구한다. 같은 지수를 따르는 상품은 같은 앞날을 함께 쓴다."""
     sims, f = sims or SIMS, ROOT / "data" / "backtest.json"
     bt = json.loads(f.read_text("utf-8")) if f.exists() else {"use": "A", "table": {}}
     use, out, fans = bt["use"], {}, {}
     for base, group in (("QQQ", ("QQQ", "QLD", "TQQQ", "AIQ")), ("SPY", ("SPY",))):
         r, legs = mc.rets(series[base][1]), {}
+        if len((pre or {}).get(base, ())):
+            r = mc.join(pre[base], r)
         for s in group:
             m = outlook.model(s, series)
             legs[s] = (m["beta"], m["cost"], m["resid"])
@@ -102,10 +105,11 @@ def fund(sym, bars, look):
             "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True)}
 
 
-def build(bars, fx):
+def build(bars, fx, pre=None, since=None):
     series = {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()}
     f = [v for _, v in fx]
-    look, fans, info = forecasts(series)
+    look, fans, info = forecasts(series, pre)
+    info["since"] = {s: (since or {}).get(s, bars[s][0][0]) for s in ("QQQ", "SPY")}
     back = lambda n: f[-1] / f[-1 - n] - 1 if len(f) > n else None
     return {"date": bars["QQQ"][-1][0], "made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
             "funds": {s: {**fund(s, bars[s], look[s]), "fan": fans[s]} for s in ORDER}, "mc": info,
@@ -131,7 +135,7 @@ def main():
     if old.get("date") == days.pop() and os.environ.get("FORCE") != "true":
         print("새 마감 자료가 없습니다.", old["date"])
         return
-    m = build(bars, fx)
+    m = build(bars, fx, *longrec.load(get, token, {s: ([b[0] for b in v],) for s, v in bars.items()}))
     log = aid.record(m["date"], {s: f["aid"]["state"] for s, f in m["funds"].items()})
     m["aid"] = aid.score(log, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     m["fan"] = fan.score(fan.record(m["date"], {s: f["fan"] for s, f in m["funds"].items()}), {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
