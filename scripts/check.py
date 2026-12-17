@@ -79,6 +79,10 @@ def check(a, m, t=None):
             d = o["h"]["21"]["ai"]
             if (c["lean"] == "up" and d <= 0) or (c["lean"] == "down" and d >= 0) or (c["lean"] == "flat" and abs(d) > 1):
                 bad(s + ".chart.lean", "1개월 ai 조정 방향과 맞아야 함 (up이면 +, down이면 -, flat이면 ±1 이내)")
+            if "signals" in g:  # 과거 성적이 통과한 지표가 있을 때만, 그 방향으로만 차트 조정을 할 수 있다
+                side = {1 if z["state"] == "up" else -1 for z in g["signals"]["now"].values() if z["grade"] == "ok"}
+                if any(x["ai"] and (1 if x["ai"] > 0 else -1) not in side for x in o["h"].values()):
+                    bad(s + ".outlook.ai", "과거 성적이 통과한 지표가 " + ("없으므로 0이어야 함" if not side else "가리키는 방향과 같아야 함"))
             v = f["invest"]
             if v["env"] not in ("good", "mid", "caution"):
                 bad(s + ".invest.env", "good/mid/caution 중 하나")
