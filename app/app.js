@@ -13,7 +13,7 @@ const dir = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
 const at = z => new Date(z.replace(/(\d\d:\d\d)Z$/, '$1:00Z'));
 const kst = z => { const s = new Date(+at(z) + 324e5).toISOString(); return `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일 ${s.slice(11, 16)}`; };
 const mem = {get(k) { try { return localStorage.getItem('etf.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('etf.' + k, v); } catch { /* 저장이 막힌 브라우저 */ } }};
-let D = null, raw = '', sym = ORDER.includes(mem.get('sym')) ? mem.get('sym') : 'QQQ', tab = 'now', seg = 'news', last = 0, busy = false, views = [];
+let D = null, raw = '', sym = ORDER.includes(mem.get('sym')) ? mem.get('sym') : 'QQQ', tab = 'now', seg = 'news', span = 85, last = 0, busy = false, views = [];
 
 async function get(p, ms = 12000) {
   for (const b of [RAW, './']) {
@@ -85,12 +85,67 @@ function look() {
         x.by?.length ? el('details', {}, t('summary', `확률을 움직인 기사 ${x.by.length}건`), x.by.filter(([i]) => N[i]).map(([i, v]) => art(N[i], v))) : null);
     }), sec('', t('p', '괄호 안은 그 경우의 수익률 폭입니다. 10번 중 2번꼴로 이 폭을 벗어날 수 있고, 1년이 넘는 전망은 맞히기 어렵습니다.', 'mut'))];
 }
+/* 차트 그림: 지금 가격을 1,000원으로 바꿔 그린다. 실제 가격은 싣지 않는다 */
+const SVG = (n, a, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const x in a) e.setAttribute(x, a[x]); e.append(...k.filter(Boolean)); return e; };
+const won = v => Math.round(v).toLocaleString() + '원', md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`, ymd = d => `${d.slice(0, 4)}년 ${md(d)}`;
+const SPAN = [[22, '3개월'], [85, '1년']];
+function figure(m) {
+  const n = Math.min(span, m.shape.d.length), [d, c, a] = ['d', 'c', 'm'].map(k => m.shape[k].slice(-n)), W = Math.min(innerWidth, 640) - 32, H = 250, L = 46, R = 42, T = 12, B = 26;
+  const near = [[m.support[0], '바닥'], [m.resist[0], '천장']].filter(([z]) => z).map(([[p], l]) => [1000 * (1 + p), l]), all = [...c, ...a, ...near.map(z => z[0])], lo0 = Math.min(...all), hi0 = Math.max(...all), st = hi0 - lo0 > 260 ? 100 : 50, lo = Math.floor((lo0 - 8) / st) * st, hi = Math.ceil((hi0 + 8) / st) * st;
+  const X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (hi - v) / (hi - lo), path = v => v.map((y, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
+  const g = SVG('svg', {width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'fig', tabindex: 0, role: 'img', 'aria-label': `${sym} 가격 흐름. ${ymd(d[0])} ${won(c[0])}에서 지금 1,000원. 좌우 화살표로 날짜를 옮길 수 있습니다.`});
+  const txt = (x, y, v, o = {}) => { const e = SVG('text', {x, y, ...o}); e.textContent = v; return e; };
+  for (let v = lo; v <= hi; v += st) g.append(SVG('line', {x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'grid'}), txt(L - 6, Y(v) + 4, v.toLocaleString(), {'text-anchor': 'end'}));
+  (span < 50 ? [0, .5, 1] : [0, .33, .67, 1]).forEach((q, j, z) => { const i = Math.round(q * (n - 1)); g.append(txt(X(i), H - 6, span < 50 ? md(d[i]) : `${d[i].slice(2, 4)}년 ${+d[i].slice(5, 7)}월`, {'text-anchor': j === 0 ? 'start' : j === z.length - 1 ? 'end' : 'middle'})); });
+  const tight = near.length > 1 ? Math.max(0, 16 - (Y(near[0][0]) - Y(near[1][0]))) / 2 : 0; // 바닥과 천장이 가까우면 글자만 벌린다
+  for (const [v, l] of near) g.append(SVG('line', {x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'lev'}), txt(W - R + 9, Y(v) + 4 + (l === '바닥' ? tight : -tight), l, {class: 'lab'}));
+  g.append(SVG('path', {d: path(a), class: 'avg'}), SVG('path', {d: path(c), class: 'price'}), SVG('circle', {cx: X(n - 1), cy: Y(c[n - 1]), r: 5, class: 'dot'}));
+  const hair = SVG('line', {y1: T, y2: H - B, class: 'hair'}), p1 = SVG('circle', {r: 5, class: 'dot'}), p2 = SVG('circle', {r: 4, class: 'dot avgd'}), tip = el('p', {className: 'tip num'});
+  let at = n - 1;
+  const show = i => { at = Math.max(0, Math.min(n - 1, i)); hair.setAttribute('x1', X(at)); hair.setAttribute('x2', X(at)); p1.setAttribute('cx', X(at)); p1.setAttribute('cy', Y(c[at])); p2.setAttribute('cx', X(at)); p2.setAttribute('cy', Y(a[at]));
+    tip.replaceChildren(`${ymd(d[at])}${at === n - 1 ? ' (지금)' : ''}`, el('br'), t('i', '', 'key'), '가격 ', t('b', won(c[at])), '  ', t('i', '', 'key avgk'), '200일 평균 ', t('b', won(a[at]))); };
+  const go = e => show(Math.round((e.clientX - g.getBoundingClientRect().left - L) / (W - L - R) * (n - 1)));
+  g.append(hair, p1, p2); g.onpointermove = go; g.onpointerdown = go; g.onkeydown = e => { const k = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (k) { e.preventDefault(); show(at + k); } };
+  show(n - 1);
+  const every = span < 50 ? 3 : 7, pick = d.map((_, i) => i).filter(i => (n - 1 - i) % every === 0).reverse();
+  return [tip, g, t('p', '그림을 손가락으로 짚으면 그날 값이 나옵니다. 점선으로 된 바닥과 천장은 가격이 자주 멈춘 자리입니다.', 'mut'), el('details', {}, t('summary', '표로 보기'), el('table', {}, el('tr', {}, ['날짜', '가격', '200일 평균'].map(h => t('th', h))), pick.map(i => el('tr', {}, t('td', ymd(d[i])), t('td', won(c[i])), t('td', won(a[i]))))))];
+}
+/* 0~100 막대. 화면에 그린 값은 모두 옆의 글에도 있다 */
+const gauge = (v, marks) => SVG('svg', {viewBox: '0 0 300 34', class: 'gau', 'aria-hidden': 'true'}, SVG('rect', {x: 0, y: 6, width: 300, height: 8, rx: 4, class: 'trk'}), ...marks.flatMap(m => { const e = SVG('text', {x: m * 3, y: 30, 'text-anchor': 'middle'}); e.textContent = m; return [SVG('line', {x1: m * 3, x2: m * 3, y1: 3, y2: 17, class: 'lev'}), e]; }), SVG('circle', {cx: Math.max(7, Math.min(293, v * 3)), cy: 10, r: 7, class: 'dot'}));
+const bars = list => { const mx = Math.max(...list.map(x => x[1])); return el('div', {className: 'bars'}, list.map(([l, v, w, k]) => el('div', {}, t('span', l), SVG('svg', {viewBox: '0 0 100 10', preserveAspectRatio: 'none', class: 'bar', 'aria-hidden': 'true'}, SVG('rect', {x: 0, y: 0, width: Math.max(1, v / mx * 100), height: 10, class: k || 'b1'})), t('b', w, 'num')))); };
+const ind = (name, val, c, easy, ...body) => sec('ind', el('div', {className: 'hd'}, t('h2', name), t('b', val, 'num val ' + c)), t('p', easy), el('details', {}, t('summary', '왜 이렇게 계산됐나요?'), ...body));
+const calc = (...x) => el('ol', {className: 'calc num'}, x.filter(Boolean).map(v => t('li', v)));
 function chart() {
-  const c = D.L.funds[sym].chart, m = D.M.funds[sym], r = m.ret, lv = a => a.length ? a.slice(0, 2).map(([p, n]) => `${pc(p)} (${n}번)`).join(', ') : '없음';
-  return [sec('', t('h2', `${sym} 차트 분석`), t('p', c.verdict, 'verdict'), el('p', {}, t('span', '한 달 흐름: ' + LEAN[c.lean], 'tag'), t('span', '확신 ' + c.conf, 'tag b')), t('h3', '그렇게 보는 근거'), ul(c.why), t('h3', '반대 신호'), ul(c.against),
-      t('h3', '해석이 틀렸다고 볼 가격'), el('p', {}, t('b', `${D.L.date} 종가에서 ${pc(c.invalid.pct)}. `), c.invalid.text)),
-    sec('', t('h2', '계산된 지표'), [['하루', 'd1'], ['1개월', 'm1'], ['6개월', 'm6'], ['1년', 'y1']].map(([n, k]) => row(n + ' 수익률', pc(r[k]), dir(r[k]))), row('최고가 대비', pc(m.peak)), row('200일 평균선 대비', pc(m.gap200), dir(m.gap200)), row('과열 정도(RSI)', m.rsi.toFixed(0) + (m.rsi > 70 ? ' 과열' : m.rsi < 30 ? ' 많이 내림' : ' 보통')),
-      row('최근 흔들림(연)', `${(m.vol20 * 100).toFixed(0)}%, 평소 ${(m.vol1y * 100).toFixed(0)}%`), row('아래쪽 지지', lv(m.support)), row('위쪽 저항', lv(m.resist)), t('p', `${D.M.date} 마감 기준입니다. 지지와 저항의 횟수는 최근 1년 동안 멈춘 횟수입니다.`, 'mut'))];
+  const c = D.L.funds[sym].chart, m = D.M.funds[sym], r = m.ret, N = 1000, day = v => v / Math.sqrt(252), p1 = v => (Math.abs(v) * 100).toFixed(1) + '%', ud = v => v >= 0 ? '올랐습니다' : '내렸습니다', pw = m.power, hot = m.rsi > 70, cold = m.rsi < 30;
+  const wild = m.vol20 / m.vol1y, avg = N / (1 + m.gap200), zone = (a, l) => a.length ? a.slice(0, 2).map(([p, n], i) => row(`${l} ${i + 1}`, `${won(N * (1 + p))} (${pc(p)}), ${n}번`)) : [row(l, '1년 안에는 없음')], z = m.support[0] || m.resist[0];
+  return [
+    sec('', t('h2', `${sym} 가격 모양`), t('p', `지금 가격을 1,000원이라고 바꿔 그렸습니다. 실제 가격이 아니라 오르내린 모양을 보는 그림입니다.`),
+      m.shape ? [el('div', {className: 'seg two', role: 'group', ariaLabel: '기간'}, SPAN.map(([k, l]) => el('button', {ariaPressed: String(span === k), onclick: () => { span = k; draw(); }}, l))), figure(m)] : t('p', '그림 자료를 준비하는 중입니다.', 'mut')),
+    sec('', t('h2', '한눈에 쉽게 보기'), el('ul', {},
+      t('li', `가장 비쌌던 날보다 ${p1(m.peak)} 싸졌습니다.`), t('li', `최근 200일 평균보다 ${p1(m.gap200)} ${m.gap200 >= 0 ? '위에 있습니다. 긴 흐름이 강한 편입니다.' : '아래에 있습니다. 긴 흐름이 약한 편입니다.'}`),
+      t('li', hot ? '최근 너무 빨리 올라 쉬어 갈 수 있는 상태입니다.' : cold ? '최근 너무 빨리 내린 상태입니다.' : '너무 빨리 오르지도, 너무 빨리 내리지도 않았습니다.'), t('li', wild > 1.25 ? `평소보다 ${wild.toFixed(1)}배 크게 흔들리고 있습니다.` : wild < .75 ? '평소보다 조용하게 움직입니다.' : '흔들림은 평소와 비슷합니다.')),
+      t('p', `아래 숫자는 모두 ${md(D.M.date)} 미국 마감 가격으로 계산했습니다.`, 'mut')),
+    ind('얼마나 올랐나, 내렸나', pc(r.m1), dir(r.m1), `한 달 전에 1,000원이던 물건이 지금은 ${won(N * (1 + r.m1))}이 된 것과 같습니다.`,
+      t('p', '옛날 가격과 지금 가격의 차이를 옛날 가격으로 나눈 값입니다.'), t('h3', '한 달 수익률 계산'), calc(`한 달 전 가격을 1,000원이라고 합니다. 주식 시장이 열린 날로 21일 전입니다.`, `지금은 ${won(N * (1 + r.m1))}입니다.`, `차이는 ${won(Math.abs(N * r.m1))}입니다. 그만큼 ${ud(r.m1)}.`, `${won(Math.abs(N * r.m1))} ÷ 1,000원 = ${p1(r.m1)}. 100원마다 ${(Math.abs(r.m1) * 100).toFixed(1)}원씩 바뀐 셈입니다.`), t('h3', '다른 기간도 똑같이 계산합니다'),
+      [['하루', 'd1'], ['1개월', 'm1'], ['6개월', 'm6'], ['1년', 'y1']].filter(([, k]) => r[k] != null).map(([n, k]) => row(`${n} 전 1,000원 → 지금 ${won(N * (1 + r[k]))}`, pc(r[k]), dir(r[k])))),
+    ind('가장 비쌌던 날과 비교', pc(m.peak), dir(m.peak), `가장 비쌌던 날이 1,000원이었다면 지금은 ${won(N * (1 + m.peak))}입니다.`,
+      t('p', '산꼭대기에서 얼마나 내려왔는지 재는 것과 같습니다.'), bars([['꼭대기', N, '1,000원', 'b2'], ['지금', N * (1 + m.peak), won(N * (1 + m.peak))]]), calc('지금까지의 마감 가격 중 가장 비쌌던 날을 찾습니다.', `그날을 1,000원이라고 하면 지금은 ${won(N * (1 + m.peak))}입니다.`, `1,000원에서 ${won(-N * m.peak)} 내려왔으니 ${p1(m.peak)} 싸진 것입니다.`),
+      m.peak < -.005 && t('p', `다시 꼭대기까지 가려면 지금보다 ${p1(1 / (1 + m.peak) - 1)} 올라야 합니다. 가격이 작아진 만큼 더 많이 올라야 하기 때문입니다.`), t('p', '많이 내렸다고 해서 꼭 다시 오르는 것은 아닙니다.', 'mut')),
+    ind('200일 평균과 비교', pc(m.gap200), dir(m.gap200), `최근 200일 평균이 1,000원이라면 지금은 ${won(N * (1 + m.gap200))}입니다.`,
+      t('p', '시험 200번의 평균 점수와 오늘 점수를 비교하는 것과 같습니다. 그림의 주황색 선이 이 평균입니다.'), bars([['평균', N, '1,000원', 'b2'], ['지금', N * (1 + m.gap200), won(N * (1 + m.gap200))]]), calc('시장이 열린 최근 200일의 마감 가격을 모두 더합니다.', '200으로 나누면 평균 가격이 나옵니다.', `평균을 1,000원이라고 하면 지금은 ${won(N * (1 + m.gap200))}입니다.`, `평균보다 ${won(Math.abs(N * m.gap200))} ${m.gap200 >= 0 ? '비싸니' : '싸니'} ${p1(m.gap200)} ${m.gap200 >= 0 ? '위' : '아래'}입니다.`),
+      t('p', '평균보다 위면 긴 흐름이 강하고, 아래면 약하다고 봅니다. 평균은 천천히 바뀌어서 방향이 바뀐 것을 늦게 알려 줍니다.', 'mut')),
+    ind('너무 빨리 올랐나, 내렸나', `${m.rsi.toFixed(0)}점`, '', `100점에 가까울수록 빨리 오른 것이고, 0점에 가까울수록 빨리 내린 것입니다. 지금은 ${hot ? '너무 빨리 오른' : cold ? '너무 빨리 내린' : '보통'} 상태입니다.`,
+      gauge(m.rsi, [30, 50, 70]), t('p', '오르는 힘과 내리는 힘의 줄다리기입니다. 어른들은 이 점수를 RSI라고 부릅니다.'),
+      pw && [bars([['오른 힘', pw.up, `${pw.up.toFixed(1)}원`, 'b3'], ['내린 힘', pw.dn, `${pw.dn.toFixed(1)}원`, 'b4']]), calc('하루하루 얼마나 올랐고 내렸는지 적습니다. 지금 가격을 1,000원으로 봅니다.', `하루 평균 오른 힘은 ${pw.up.toFixed(1)}원, 내린 힘은 ${pw.dn.toFixed(1)}원입니다. 최근 날일수록 더 중요하게 셉니다.`, `두 힘을 더하면 ${(pw.up + pw.dn).toFixed(1)}원입니다.`, `오른 힘 ${pw.up.toFixed(1)} ÷ ${(pw.up + pw.dn).toFixed(1)} × 100 = 약 ${m.rsi.toFixed(0)}점`), t('p', `최근 14일 중 ${pw.days}일 올랐습니다.${pw.days > 7 && m.rsi < 50 ? ' 오른 날이 더 많지만, 내린 날에 더 크게 내려서 점수가 50점보다 낮습니다.' : pw.days < 7 && m.rsi > 50 ? ' 오른 날은 적지만, 오를 때 더 크게 올라서 점수가 50점보다 높습니다.' : ''}`)],
+      t('p', '70점을 넘으면 너무 빨리 오른 것, 30점보다 낮으면 너무 빨리 내린 것으로 봅니다. 그래도 바로 방향이 바뀐다는 뜻은 아닙니다.', 'mut')),
+    ind('얼마나 흔들리나', `하루 ${p1(day(m.vol20))}`, '', `1,000원짜리가 하루에 ${won(N * day(m.vol20))}쯤 오르거나 내렸습니다. 평소에는 ${won(N * day(m.vol1y))}쯤입니다.`,
+      t('p', '놀이기구가 얼마나 크게 흔들리는지 재는 것과 같습니다. 방향은 알려 주지 않습니다.'), bars([['최근 20일', m.vol20, won(N * day(m.vol20))], ['지난 1년', m.vol1y, won(N * day(m.vol1y)), 'b2']]), calc('최근 20일 동안 하루에 움직인 크기를 적습니다. 올랐는지 내렸는지는 따지지 않습니다.', `평균을 내면 하루 ${p1(day(m.vol20))}쯤입니다. 크게 움직인 날은 더 크게 셉니다.`, `1년 동안 평균은 하루 ${p1(day(m.vol1y))}쯤입니다.`, `${(day(m.vol20) * 100).toFixed(1)} ÷ ${(day(m.vol1y) * 100).toFixed(1)} = 약 ${wild.toFixed(1)}배`),
+      t('p', `어른들은 하루 값에 약 15.9를 곱해 1년 크기로 바꿔 말합니다. 지금은 연 ${(m.vol20 * 100).toFixed(0)}%, 지난 1년은 연 ${(m.vol1y * 100).toFixed(0)}%입니다.`, 'mut')),
+    ind('자주 멈춘 바닥과 천장', '', '', `${m.support[0] ? `가까운 바닥은 ${won(N * (1 + m.support[0][0]))}` : '가까운 바닥은 없음'}, ${m.resist[0] ? `가까운 천장은 ${won(N * (1 + m.resist[0][0]))}` : '가까운 천장은 없음'}입니다. 지금을 1,000원으로 볼 때입니다.`,
+      t('p', '공이 바닥에서 튀어 오르고 천장에 부딪혀 내려오는 것처럼, 가격이 여러 번 방향을 바꾼 자리입니다.'), zone(m.resist, '천장'), zone(m.support, '바닥'), calc('지난 1년에서 앞뒤 5일보다 가장 높거나 가장 낮았던 날을 찾습니다.', '가격이 2% 안쪽으로 비슷한 날끼리 한 묶음으로 모읍니다.', '두 번 이상 모인 자리만 남깁니다.', '지금 가격보다 아래면 바닥, 위면 천장이라고 부릅니다.'),
+      z && t('p', `옆의 '${z[1]}번'은 그 자리에서 방향을 바꾼 횟수입니다.`), t('p', '많이 멈춘 자리라도 다음에는 뚫고 지나갈 수 있습니다.', 'mut')),
+    sec('', t('h2', 'AI의 차트 해석'), t('p', `${md(D.L.date)} 미국 마감 때 쓴 글입니다.`, 'mut'), t('p', c.verdict, 'verdict'), el('p', {}, t('span', '한 달 흐름: ' + LEAN[c.lean], 'tag'), t('span', '확신 ' + c.conf, 'tag b')), t('h3', '그렇게 보는 까닭'), ul(c.why), t('h3', '반대로 볼 수 있는 까닭'), ul(c.against),
+      t('h3', '이 생각이 틀렸다고 볼 가격'), el('p', {}, t('b', `${md(D.L.date)} 마감 가격에서 ${pc(c.invalid.pct)}. `), c.invalid.text))];
 }
 /* 투자: 같은 종목을 뉴스·이슈·동향 관점과 차트 관점으로 나눠 본다 */
 const SEG = [['news', '뉴스·이슈·동향'], ['chart', '차트'], ['all', '종합']], TREND = ['시장 흐름', '금리·물가', '경기·고용'];
@@ -149,6 +204,7 @@ async function count() {
   } catch { /* 표시하지 않음 */ }
 }
 $('#sync').onclick = load;
+let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; if (D && tab === 'chart') draw(); } });
 /* 홈 화면 앱은 다시 열어도 새로고침되지 않으므로, 돌아왔을 때 2분이 지났으면 새로 받는다 */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 12e4) { count(); load(); } });
 setInterval(() => { if (!document.hidden) load(); }, 6e5);
