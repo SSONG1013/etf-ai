@@ -71,7 +71,7 @@ def forecasts(series, pre=None, sims=None):
                 t = bt["table"].get(use, {}).get(s, {}).get(str(h))
                 d["cover"] = {"n": t["n"], "ep": t["ep"], "hit": t["cover"]} if t else None
                 out[s][str(h)] = d
-    return out, fans, {"use": use, "name": mc.NAMES[use], "sims": sims, "tested": bt.get("date"), "ratio": bt.get("ratio")}
+    return out, fans, {"use": use, "name": mc.NAMES[use], "sims": sims, "tested": bt.get("date"), "ratio": bt.get("ratio"), "calib": bt.get("calib")}
 
 
 def shape(bars, m200, step=3, days=253):
