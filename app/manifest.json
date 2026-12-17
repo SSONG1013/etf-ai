@@ -1,2 +1,2 @@
-{"name": "AI ETF 분석실", "short_name": "ETF 분석실", "lang": "ko", "start_url": "../", "scope": "../", "display": "standalone", "background_color": "#0c1111", "theme_color": "#0c1111",
+{"name": "AI ETF 보조지표", "short_name": "ETF 보조지표", "lang": "ko", "start_url": "../", "scope": "../", "display": "standalone", "background_color": "#0c1111", "theme_color": "#0c1111",
  "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}
