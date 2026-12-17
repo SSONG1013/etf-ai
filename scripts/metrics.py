@@ -74,7 +74,7 @@ def forecasts(series, sims=None):
 def shape(bars, m200, step=3, days=253):
     """차트 모양. 마지막 종가를 1000으로 본 값, 3거래일마다 하나. c는 실제 종가, m은 분배금을 반영한 200일 평균"""
     last, idx = bars[-1][4], sorted(i for i in range(len(bars) - 1, max(199, len(bars) - days) - 1, -step))
-    rel, year = lambda v: round(v / last * 1000, 1), sum(b[5] for b in bars[-252:]) / 252 or 1
+    rel, year = lambda v: round(v / last * 1000, 2), sum(b[5] for b in bars[-252:]) / 252 or 1
     return {"d": [bars[i][0] for i in idx], "c": [rel(bars[i][6]) for i in idx], "m": [rel(m200[i]) for i in idx],
             "v": [round(sum(b[5] for b in bars[i - step + 1:i + 1]) / step / year * 100) for i in idx]}
 
