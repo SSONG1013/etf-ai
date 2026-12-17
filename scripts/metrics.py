@@ -8,6 +8,7 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import aid
 import gap
 import mc
 import outlook
@@ -76,7 +77,7 @@ def fund(sym, bars, look):
             "slope200": m200[-1] / m200[-22] - 1, "peak": last / max(c) - 1, "low52": last / min(c[-252:]) - 1,
             "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
-            "past": a["past"], "splits": splits(c),
+            "past": a["past"], "aid": aid.build(bars), "splits": splits(c),
             "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True)}
 
 
@@ -110,6 +111,8 @@ def main():
         print("새 마감 자료가 없습니다.", old["date"])
         return
     m = build(bars, fx)
+    log = aid.record(m["date"], {s: f["aid"]["state"] for s, f in m["funds"].items()})
+    m["aid"] = aid.score(log, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     out.write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
     print("지표 갱신", m["date"])
 
