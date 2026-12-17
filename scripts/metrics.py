@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""마감 시세로 지표를 계산해 data/metrics.json 을 만든다. 공개 저장소이므로 가격은 적지 않고 비율만 남긴다."""
+"""마감 시세로 지표를 계산해 data/metrics.json 을 만든다. 가격은 종목마다 마지막 종가 등 화면에 필요한 몇 개만 남기고 나머지는 비율로 적는다."""
 import json
 import math
 import os
@@ -31,7 +31,11 @@ def get(url, headers=None):
 def bars_of(sym, token):
     rows = get(f"https://api.tiingo.com/tiingo/daily/{sym.lower()}/prices?startDate=1993-01-01",
                {"Authorization": "Token " + token, "Content-Type": "application/json"})
-    return [[r["date"][:10], r["adjOpen"], r["adjHigh"], r["adjLow"], r["adjClose"], r.get("adjVolume") or 0] for r in rows if r.get("adjClose")]
+    out, cut = [], 1.0
+    for r in reversed([r for r in rows if r.get("adjClose")]):  # 마지막 칸은 그날 실제 종가. 주식 분할만 맞추고 분배금은 빼지 않는다
+        out.append([r["date"][:10], r["adjOpen"], r["adjHigh"], r["adjLow"], r["adjClose"], r.get("adjVolume") or 0, r["close"] / cut])
+        cut *= r.get("splitFactor") or 1
+    return out[::-1]
 
 
 def splits(c):
@@ -68,11 +72,18 @@ def forecasts(series, sims=None):
 
 
 def shape(bars, m200, step=3, days=253):
-    """차트 모양. 마지막 종가를 1000으로 바꾼 값만 남기고 실제 가격은 적지 않는다. 3거래일마다 하나."""
+    """차트 모양. 마지막 종가를 1000으로 본 값, 3거래일마다 하나. c는 실제 종가, m은 분배금을 반영한 200일 평균"""
     last, idx = bars[-1][4], sorted(i for i in range(len(bars) - 1, max(199, len(bars) - days) - 1, -step))
-    rel, year = lambda v: round(v / last * 1000), sum(b[5] for b in bars[-252:]) / 252 or 1
-    return {"d": [bars[i][0] for i in idx], "c": [rel(bars[i][4]) for i in idx], "m": [rel(m200[i]) for i in idx],
+    rel, year = lambda v: round(v / last * 1000, 1), sum(b[5] for b in bars[-252:]) / 252 or 1
+    return {"d": [bars[i][0] for i in idx], "c": [rel(bars[i][6]) for i in idx], "m": [rel(m200[i]) for i in idx],
             "v": [round(sum(b[5] for b in bars[i - step + 1:i + 1]) / step / year * 100) for i in idx]}
+
+
+def real(bars):
+    """화면에 보일 실제 금액(달러): 마지막 종가, 예전 종가, 가장 높았던 종가"""
+    p = [b[6] for b in bars]
+    top = max(range(len(p)), key=p.__getitem__)
+    return {"price": round(p[-1], 2), "was": {k: round(p[-1 - n], 2) for k, n in (("d1", 1), ("m1", 21), ("m6", 126), ("y1", 252)) if len(p) > n}, "peak": [bars[top][0], round(p[top], 2)]}
 
 
 def fund(sym, bars, look):
@@ -85,7 +96,7 @@ def fund(sym, bars, look):
     return {"ret": {"d1": ret(1), "w1": ret(5), "m1": ret(21), "m3": ret(63), "m6": ret(126), "y1": ret(252)},
             "gap50": last / m50[-1] - 1, "gap200": last / m200[-1] - 1, "cross": m50[-1] > m200[-1],
             "slope200": m200[-1] / m200[-22] - 1, "peak": last / max(c) - 1, "low52": last / min(c[-252:]) - 1,
-            "shape": shape(bars, m200), "power": ta.power(c), "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
+            "real": real(bars), "shape": shape(bars, m200), "power": ta.power(c), "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
             "past": a["past"], "signals": signals.build(bars), "aid": aid.build(bars), "splits": splits(c),
             "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True)}
@@ -98,7 +109,7 @@ def build(bars, fx):
     back = lambda n: f[-1] / f[-1 - n] - 1 if len(f) > n else None
     return {"date": bars["QQQ"][-1][0], "made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
             "funds": {s: {**fund(s, bars[s], look[s]), "fan": fans[s]} for s in ORDER}, "mc": info,
-            "krw": {"date": fx[-1][0], "m1": back(21), "m6": back(126), "y1": back(252)} if fx else None,
+            "krw": {"date": fx[-1][0], "rate": round(fx[-1][1], 2), "m1": back(21), "m6": back(126), "y1": back(252)} if fx else None,
             "score": {**score(ROOT / "analysis", series), "open": score_open(ROOT / "analysis" / "open", bars)}}
 
 
