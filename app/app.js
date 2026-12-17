@@ -92,6 +92,17 @@ const bandBar = x => { const b = band(x); if (!b) return null; const X = v => v 
 const groups = (by, N) => { const g = {}; for (const [i, v] of by) { const x = N[i], k = g[x.h || x.k] ??= [x.h || '', x.k, 0, 0]; k[2] += v; k[3]++; } return Object.values(g).map(k => [k[0], k[1], Math.round(k[2] * 10) / 10, k[3]]).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2])); };
 /* 뉴스 메뉴의 그 산업으로 간다 */
 function go(id) { tab = 'news'; nv = id ? 'ind' : 'mood'; if (id && id !== 'market') nt = id; more = {}; draw(); const e = id && $(id === 'market' ? '#mk' : '#th'); e ? e.scrollIntoView() : scrollTo(0, 0); }
+/* 확률 성적표: 과거로 돌아가 같은 방식으로 예측했을 때, 말한 확률과 실제로 오른 비율 */
+let ch = '252';
+function calibBox() {
+  const C = D.M.mc?.calib, k = C?.[sym] ? sym : 'QQQ', rows = C?.[k]?.[ch]; if (!rows) return null;
+  const name = {0: '50% 미만', .5: '50%대', .6: '60%대', .7: '70%대', .8: '80% 이상'}, judge = ([, , ep, p, y]) => { const d = 2 * Math.sqrt(p * (1 - p) / ep); return ep < 10 ? ['사례 적음', ''] : Math.abs(y - p) <= d ? ['비슷함', ''] : y > p ? ['더 자주 오름', 'up'] : ['덜 오름', 'dn']; };
+  const sm = rows.reduce((v, x) => v + x[1], 0), mean = i => rows.reduce((v, x) => v + x[i] * x[1], 0) / sm;
+  return sec('', t('h2', '확률 성적표'), t('p', `과거 예측에서 평균 ${pct0(mean(3))}라고 했고, 실제로는 ${pct0(mean(4))} 올랐습니다.`, 'verdict'), t('p', "'70%'라고 한 때를 모아 실제로 70%쯤 올랐다면 믿을 만한 확률입니다. 과거의 그날로 돌아가, 그날까지의 기록만 보고 예측한 뒤 맞춰 봤습니다."), k !== sym ? t('p', `${sym}는 역사가 짧아 시험하지 못했습니다. 아래는 ${k}의 성적이라 참고만 하세요.`, 'mut') : null,
+    el('div', {className: 'seg thr', role: 'group', ariaLabel: '기간'}, [['21', '1개월 뒤'], ['126', '6개월 뒤'], ['252', '1년 뒤']].map(([h, l]) => el('button', {ariaPressed: String(ch === h), onclick: () => { ch = h; draw(); }}, l))),
+    el('table', {className: 'sig'}, el('tr', {}, ['예측한 확률', '실제로 오름', '판정'].map(h => t('th', h))), rows.map(x => { const j = judge(x); return el('tr', {}, el('td', {}, name[x[0]], t('small', `평균 ${pct0(x[3])}, ${x[1]}번`)), t('td', pct0(x[4])), t('td', j[0], j[1])); })),
+    el('details', {}, t('summary', '어떻게 읽나요?'), calc(`${k}로 석 달마다 한 번씩 예측해 모두 ${sm}번 시험했습니다.`, '예측한 확률이 비슷한 것끼리 묶습니다.', '그 묶음에서 실제로 오른 비율을 셉니다.', '두 값의 차이가 우연으로 생길 만한 크기면 비슷하다고 봅니다.'), t('p', `긴 기간의 예측은 서로 겹칩니다. 겹치지 않는 사례가 10번보다 적으면 '사례 적음'으로 표시합니다. 시험한 때에는 오른 해가 많았으므로, '더 자주 오름'이 앞으로도 그렇다는 뜻은 아닙니다. 뉴스로 조정하기 전의 확률을 시험한 것입니다.`, 'mut')));
+}
 function look() {
   const {L, M} = D, f = L.funds[sym], m = M.date === L.date ? M.funds[sym].outlook : {}, N = L.market.news;
   return [sec('', t('h2', `${sym} 전망`), L.dawn && t('h3', '마감 때 쓴 요약'), t('p', f.outlook.summary), t('p', `과거 주가로 구한 계산값에, 뉴스 메뉴에 모은 ${mine().length}건과 차트의 영향을 더했습니다.`, 'mut'), el('button', {className: 'more', onclick: () => go('')}, '바탕이 된 뉴스 보기')),
@@ -101,7 +112,7 @@ function look() {
         bandBar(x), el('div', {className: 'eq num'}, el('span', {}, '계산값', t('b', x.base + '%')), part('뉴스', x.news), part('차트 등', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
         el('div', {className: 'sc'}, [['나쁜 경우', 'bad', 'p10', 'p25', 'dn'], ['보통', 'mid', 'p25', 'p75', ''], ['좋은 경우', 'good', 'p75', 'p90', 'up']].map(([l, k, a, b, c]) => el('p', {}, t('b', l, c), t('small', rg(a, b), 'num'), el('br'), x[k]))),
         x.by?.length ? el('details', {}, t('summary', '어떤 뉴스가 움직였나요?'), t('p', '산업을 누르면 그 뉴스로 갑니다.', 'mut'), groups(x.by, N).map(([id, k, v, c]) => el('button', {className: 'row to', onclick: () => go(id)}, t('span', `${k} ${c}건`), t('b', v ? sg(v, 1) + '%p' : '거의 없음', 'num ' + dir(v)))), t('h3', '영향이 큰 기사'), x.by.slice(0, 3).map(([i, v]) => art(N[i], v)), t('p', '비슷한 소식은 줄여서 세고, 오래된 소식일수록 작게 셉니다. 반올림 때문에 합계가 조금 다를 수 있습니다.', 'mut')) : null);
-    }), sec('', t('h3', '불확실한 정도는 무엇인가요?'), t('p', '점은 계산한 확률이고, 띠는 과거의 평균 성장을 잘못 짐작했을 때 확률이 바뀔 수 있는 폭입니다. 열 번 중 여덟 번쯤을 생각한 폭입니다. 띠가 50%를 품으면 오를지 내릴지 말하기 어렵습니다.'), t('p', '앞으로가 과거와 전혀 다르게 움직일 가능성은 들어 있지 않으므로, 실제로는 이보다 더 불확실합니다.', 'mut'), t('p', '괄호 안은 그 경우의 수익률 폭입니다. 10번 중 2번꼴로 이 폭을 벗어날 수 있고, 1년이 넘는 전망은 맞히기 어렵습니다.', 'mut'))];
+    }), calibBox(), sec('', t('h3', '불확실한 정도는 무엇인가요?'), t('p', '점은 계산한 확률이고, 띠는 과거의 평균 성장을 잘못 짐작했을 때 확률이 바뀔 수 있는 폭입니다. 열 번 중 여덟 번쯤을 생각한 폭입니다. 띠가 50%를 품으면 오를지 내릴지 말하기 어렵습니다.'), t('p', '앞으로가 과거와 전혀 다르게 움직일 가능성은 들어 있지 않으므로, 실제로는 이보다 더 불확실합니다.', 'mut'), M.mc?.since && t('p', `기록이 길수록 띠가 좁아집니다. SPY는 같은 지수를 따르는 펀드를 이어 ${M.mc.since.SPY.slice(0, 4)}년부터, QQQ와 AIQ는 ${M.mc.since.QQQ.slice(0, 4)}년부터의 기록을 씁니다.`, 'mut'), t('p', '괄호 안은 그 경우의 수익률 폭입니다. 10번 중 2번꼴로 이 폭을 벗어날 수 있고, 1년이 넘는 전망은 맞히기 어렵습니다.', 'mut'))];
 }
 /* 금액: 자료는 마지막 종가를 1000으로 본 값이고, 화면에서 실제 종가와 환율을 곱해 달러와 원으로 바꾼다 */
 const unit = () => D.M.funds[sym].real.price / 1000, usd = (x, n = 2) => (x < 0 ? '−\u2060' : '') + '$' + Math.abs(x).toLocaleString('en-US', {minimumFractionDigits: n, maximumFractionDigits: n});

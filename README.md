@@ -9,6 +9,6 @@ QQQ, QLD, TQQQ, SPY, AIQ의 차트·전망·투자 환경을 AI(Claude)가 매�
 - `GUIDE.md`: AI가 지키는 분석 원칙
 
 ## 폰 화면
-2026-12-17 최종본 1.7. 화면에는 QQQ, SPY, AIQ만 나오고 QLD, TQQQ는 계산과 기록만 한다. `app/` 파일을 고치면 `index.html`의 `?v=` 숫자를 올려야 폰에 바로 반영된다.
+2026-12-17 최종본 1.8. 화면에는 QQQ, SPY, AIQ만 나오고 QLD, TQQQ는 계산과 기록만 한다. `app/` 파일을 고치면 `index.html`의 `?v=` 숫자를 올려야 폰에 바로 반영된다.
 
 `index.html`과 `app/`은 휴대폰 홈 화면에 추가해 쓰는 보기 전용 앱이다(GitHub Pages). 이 저장소의 분석을 그대로 읽으며 키와 보유 수량은 다루지 않는다.
