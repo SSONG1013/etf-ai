@@ -75,7 +75,7 @@ def simulate(model, r, legs, n, horizons=H, seed=7, fit=None):
         logm = np.log1p(r).mean()
         rv = recent_vol(r) / sd
         for h in horizons:
-            s = rv ** VOL_W[h]
+            s = rv ** float(np.interp(h, list(VOL_W), list(VOL_W.values())))
             x = s * (r - m) + logm + sd * sd * s * s / 2
             sizes = [BLOCK] * (h // BLOCK) + ([h % BLOCK] if h % BLOCK else [])
             at = [rng.integers(0, N - k + 1, n) for k in sizes]

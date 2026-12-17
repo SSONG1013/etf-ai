@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import aid
+import fan
 import gap
 import mc
 import outlook
@@ -48,22 +49,22 @@ def forecasts(series, sims=None):
     """몬테카를로로 기간별 분포를 구한다. 같은 지수를 따르는 상품은 같은 앞날을 함께 쓴다."""
     sims, f = sims or SIMS, ROOT / "data" / "backtest.json"
     bt = json.loads(f.read_text("utf-8")) if f.exists() else {"use": "A", "table": {}}
-    use, out = bt["use"], {}
+    use, out, fans = bt["use"], {}, {}
     for base, group in (("QQQ", ("QQQ", "QLD", "TQQQ", "AIQ")), ("SPY", ("SPY",))):
         r, legs = mc.rets(series[base][1]), {}
         for s in group:
             m = outlook.model(s, series)
             legs[s] = (m["beta"], m["cost"], m["resid"])
-        res, se = mc.simulate(use, r, legs, sims), mc.drift_se(r)
+        res, se = mc.simulate(use, r, legs, sims, sorted({*mc.H, *fan.STEPS})), mc.drift_se(r)
         for s in group:
-            out[s] = {}
+            out[s], fans[s] = {}, fan.points(res[s])
             for h in mc.H:
                 d = mc.summary(res[s][h])
                 d["lo"], d["hi"] = mc.up_range(res[s][h], se, legs[s][0], h)
                 t = bt["table"].get(use, {}).get(s, {}).get(str(h))
                 d["cover"] = {"n": t["n"], "ep": t["ep"], "hit": t["cover"]} if t else None
                 out[s][str(h)] = d
-    return out, {"use": use, "name": mc.NAMES[use], "sims": sims, "tested": bt.get("date"), "ratio": bt.get("ratio")}
+    return out, fans, {"use": use, "name": mc.NAMES[use], "sims": sims, "tested": bt.get("date"), "ratio": bt.get("ratio")}
 
 
 def shape(bars, m200, step=3, days=253):
@@ -93,10 +94,10 @@ def fund(sym, bars, look):
 def build(bars, fx):
     series = {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()}
     f = [v for _, v in fx]
-    look, info = forecasts(series)
+    look, fans, info = forecasts(series)
     back = lambda n: f[-1] / f[-1 - n] - 1 if len(f) > n else None
     return {"date": bars["QQQ"][-1][0], "made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-            "funds": {s: fund(s, bars[s], look[s]) for s in ORDER}, "mc": info,
+            "funds": {s: {**fund(s, bars[s], look[s]), "fan": fans[s]} for s in ORDER}, "mc": info,
             "krw": {"date": fx[-1][0], "m1": back(21), "m6": back(126), "y1": back(252)} if fx else None,
             "score": {**score(ROOT / "analysis", series), "open": score_open(ROOT / "analysis" / "open", bars)}}
 
@@ -122,6 +123,7 @@ def main():
     m = build(bars, fx)
     log = aid.record(m["date"], {s: f["aid"]["state"] for s, f in m["funds"].items()})
     m["aid"] = aid.score(log, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
+    m["fan"] = fan.score(fan.record(m["date"], {s: f["fan"] for s, f in m["funds"].items()}), {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     out.write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
     print("지표 갱신", m["date"])
 

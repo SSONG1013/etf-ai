@@ -71,6 +71,7 @@ def fill(a, m, t, news):
     for s, f in a["funds"].items():
         for h, x in f["outlook"]["h"].items():
             x["base"] = round(m["funds"][s]["outlook"][h]["up"] * 100)
+            x["lo"], x["hi"] = (round(m["funds"][s]["outlook"][h][k] * 100) for k in ("lo", "hi"))  # 평균 성장률을 잘못 잡았을 때의 범위
             x["news"], x["by"] = effect(t, news, s, h, a["made"])
             x["up"] = max(1, min(99, x["base"] + x["news"] + x["ai"]))
     return a
