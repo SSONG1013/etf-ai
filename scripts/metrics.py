@@ -65,6 +65,13 @@ def forecasts(series, sims=None):
     return out, {"use": use, "name": mc.NAMES[use], "sims": sims, "tested": bt.get("date"), "ratio": bt.get("ratio")}
 
 
+def shape(bars, m200, step=3, days=253):
+    """차트 모양. 마지막 종가를 1000으로 바꾼 값만 남기고 실제 가격은 적지 않는다. 3거래일마다 하나."""
+    last, idx = bars[-1][4], sorted(i for i in range(len(bars) - 1, max(199, len(bars) - days) - 1, -step))
+    rel = lambda v: round(v / last * 1000)
+    return {"d": [bars[i][0] for i in idx], "c": [rel(bars[i][4]) for i in idx], "m": [rel(m200[i]) for i in idx]}
+
+
 def fund(sym, bars, look):
     a, c = ta.analyse(bars), [b[4] for b in bars]
     last, ret = c[-1], lambda n: c[-1] / c[-1 - n] - 1 if len(c) > n else None
@@ -75,7 +82,7 @@ def fund(sym, bars, look):
     return {"ret": {"d1": ret(1), "w1": ret(5), "m1": ret(21), "m3": ret(63), "m6": ret(126), "y1": ret(252)},
             "gap50": last / m50[-1] - 1, "gap200": last / m200[-1] - 1, "cross": m50[-1] > m200[-1],
             "slope200": m200[-1] / m200[-22] - 1, "peak": last / max(c) - 1, "low52": last / min(c[-252:]) - 1,
-            "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
+            "shape": shape(bars, m200), "power": ta.power(c), "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
             "past": a["past"], "aid": aid.build(bars), "splits": splits(c),
             "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True)}

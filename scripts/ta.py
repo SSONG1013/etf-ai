@@ -26,6 +26,16 @@ def rsi(c, n=14):
     return out
 
 
+def power(c, n=14):
+    """RSI를 풀어 쓴 값: 마지막 종가를 1000으로 볼 때 하루 평균 오른 힘과 내린 힘, 최근 14일 중 오른 날 수"""
+    up = dn = 0.0
+    for i in range(1, len(c)):
+        d = c[i] - c[i - 1]
+        g, l, k = max(d, 0), max(-d, 0), 0 if i <= n else n - 1
+        up, dn = (up + g / n, dn + l / n) if not k else ((up * k + g) / n, (dn * k + l) / n)
+    return {"up": round(up / c[-1] * 1000, 2), "dn": round(dn / c[-1] * 1000, 2), "days": sum(b > a for a, b in zip(c[-n - 1:], c[-n:]))}
+
+
 def past(c, flags, h):
     """flags가 참이던 날 이후 h일 수익률. 겹치지 않는 사례 수(ep)를 따로 센다."""
     xs, ep, last = [], 0, -10 ** 9
