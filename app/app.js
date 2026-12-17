@@ -23,19 +23,19 @@ async function get(p, ms = 12000) {
   throw new Error('연결 실패');
 }
 /* 새벽·저녁 보충은 같은 마감 분석을 바탕으로 할 때만 겹쳐 보여준다 */
-function join(L, M, W) {
+function join(L, M, W, T) {
   if (!L?.funds || !M?.funds) throw new Error('자료 오류');
   if (W && W.date === L.date && W.made > L.made) {
     L.dawn = W; L.market = {summary: W.summary, news: W.news, view: W.view};
     for (const s in W.up) for (const h in W.up[s]) if (L.funds[s]?.outlook.h[h]) Object.assign(L.funds[s].outlook.h[h], W.up[s][h]);
   }
-  return {L, M};
+  return {L, M, T: T?.themes ? T : null};
 }
 async function load() {
   if (busy) return;
   busy = true; $('#sync').disabled = true;
   try {
-    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json'].map(p => get(p)));
+    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json', 'analysis/themes.json'].map(p => p.includes('themes') ? get(p).catch(() => null) : get(p)));
     const keep = JSON.stringify(r); last = Date.now();
     if (keep === raw && D && !D.off) { busy = false; $('#sync').disabled = false; return; } // 바뀐 것이 없으면 읽던 화면을 그대로 둔다
     D = join(...r); D.off = false; raw = keep; mem.set('data', keep);
@@ -177,9 +177,37 @@ function invAll() {
     sec('', t('h2', '한 달 예산을 나눠 샀다면'), row('매주 4번에 나눠 사기', `평균 ${pc(s.week4.avg, 2)}`), row('5% 떨어지면 사기', `평균 ${pc(s.dip5.avg, 2)}`), t('p', `매달 첫날 한 번에 산 것과 비교해 같은 돈으로 얼마나 더 샀는지입니다. 과거 ${s.week4.n}개월 자료이며, 0에 가까우면 차이가 거의 없다는 뜻입니다.`, 'mut'))];
 }
 const inv = () => [el('div', {className: 'seg', role: 'group', ariaLabel: '투자 분석 관점'}, SEG.map(([k, l]) => el('button', {ariaPressed: String(seg === k), onclick: () => { seg = k; draw(); scrollTo(0, 0); }}, l))), ...({news: invNews, chart: invChart, all: invAll})[seg]()];
+/* 뉴스: 산업 테마. 판정은 최근 2주 기사의 세기(z)에 그 산업의 비중(on)을 곱해 더한다. 앱의 확률 계산과는 따로다 */
+const DAYS = 14, BIG = v => v >= 1 ? '비중 큼' : v >= .6 ? '비중 중간' : '비중 작음', MOOD = [['up', '▲ 긍정적인 소식', 'u', z => z > 0], ['dn', '▼ 부정적인 소식', 'd', z => z < 0], ['mx', '■ 엇갈리는 소식', 'm', z => !z]];
+let nv = 'mood', nq = 'all', nm = 'all', nt = 'chip', more = {};
+const tone = (v, none) => none ? ['새 소식 없음', ''] : v >= 1 ? ['▲ 긍정적', 'up'] : v <= -1 ? ['▼ 부정적', 'dn'] : ['■ 중립', ''];
+const tbadge = (v, none) => t('span', tone(v, none)[0], 'jd ' + tone(v, none)[1]);
+const item = (x, tag, rel) => el('details', {className: 'it'}, el('summary', {}, el('span', {}, el('small', {}, t('b', x.z > 0 ? '좋은 소식' : x.z < 0 ? '나쁜 소식' : '엇갈림', dir(x.z)), `${tag ? ' · ' + tag : ''} · ${md(x.d)}`), t('b', x.t, 'tt'))),
+  el('dl', {}, [['무슨 일인가요?', x.x], ['왜 중요한가요?', x.w], rel && [`${sym}와 무슨 관계인가요?`, rel], ['앞으로 무엇을 확인하면 되나요?', x.c], ['어려운 말 풀이', x.g]].filter(Boolean).map(([q, a]) => [t('dt', q), t('dd', a)]), t('dt', '원문'), el('dd', {}, /^https:\/\//.test(x.u) ? el('a', {href: x.u, target: '_blank', rel: 'noopener noreferrer'}, x.s + '에서 보기') : x.s)));
+/* 긴 목록은 5개씩 펼친다 */
+const list = (k, a, f) => { const n = more[k] || 5; return [a.slice(0, n).map(f), a.length > n && el('button', {className: 'more', onclick: () => { more[k] = n + 10; draw(); }}, `${a.length - n}건 더 보기`)]; };
+const seg2 = (id, o, v, f) => el('div', {className: 'seg ' + id, role: 'group'}, o.map(([k, l]) => el('button', {ariaPressed: String(v === k), onclick: () => { f(k); more = {}; draw(); }}, l)));
+function themeNews() {
+  const T = D.T, G = T.themes.filter(g => g.on[sym]), by = Object.fromEntries(G.map(g => [g.id, g])), since = new Date(+at(T.made) - DAYS * 864e5).toISOString().slice(0, 10);
+  const all = T.news.filter(x => x.h === 'market' || by[x.h]), fresh = all.filter(x => x.d >= since), w = x => by[x.h]?.on[sym] ?? 1, name = x => by[x.h]?.name || '시장 전체', sum = a => a.reduce((v, x) => v + x.z, 0);
+  const months = [...new Set(all.map(x => x.d.slice(0, 7)))], when = x => nm === 'all' || (nm === 'new' ? x.d >= since : x.d.startsWith(nm)), shown = all.filter(when), note = `${md(since)}부터 나온 최근 2주 소식`;
+  if (!by[nt]) nt = G[0].id;
+  const pickM = el('select', {ariaLabel: '기간', onchange: e => { nm = e.target.value; more = {}; draw(); }}, [['all', '10월부터 모두'], ['new', '최근 2주'], ...months.map(m => [m, `${m.slice(0, 4)}년 ${+m.slice(5)}월`])].map(([v, l]) => el('option', {value: v, selected: v === nm}, l)));
+  const top = [seg2('two nv', [['mood', '긍정·부정으로 보기'], ['ind', '산업별로 보기']], nv, k => nv = k)], period = el('label', {className: 'per'}, '기간', pickM);
+  if (nv === 'mood') {
+    const u = fresh.reduce((v, x) => v + Math.max(0, x.z) * w(x), 0), d = fresh.reduce((v, x) => v + Math.max(0, -x.z) * w(x), 0), mx = Math.max(u, d) || 1, line = (l, v, c, k) => el('div', {}, t('span', l), SVG('svg', {viewBox: '0 0 100 10', preserveAspectRatio: 'none', class: 'bar', 'aria-hidden': 'true'}, SVG('rect', {width: Math.max(1, v / mx * 100), height: 10, class: c})), t('b', v.toFixed(1) + '점', 'num'));
+    return [...top, sec('', el('div', {className: 'hd'}, t('h2', `${sym} 소식 한눈에`), tbadge(u - d, !fresh.length)), t('p', !fresh.length ? '최근 2주 동안 새 소식이 없습니다.' : Math.abs(u - d) < 1 ? '좋은 소식과 나쁜 소식의 힘이 비슷합니다.' : u > d ? '좋은 소식의 힘이 더 큽니다.' : '나쁜 소식의 힘이 더 큽니다.', 'verdict'),
+        el('div', {className: 'bars'}, line('긍정', u, 'b3'), line('부정', d, 'b4')), t('p', `${note} ${fresh.length}건의 점수입니다. 큰 소식일수록, ${sym}에서 비중이 큰 산업일수록 점수가 높습니다.`, 'mut'), period, seg2('four', [['all', '전체'], ['up', '긍정'], ['dn', '부정'], ['mx', '엇갈림']], nq, k => nq = k)),
+      ...MOOD.filter(g => nq === 'all' || nq === g[0]).map(([k, l, c, f]) => { const a = shown.filter(x => f(x.z)); return sec('side ' + c, el('div', {className: 'hd'}, t('h2', l), t('small', a.length + '건')), a.length ? list(k, a, x => item(x, name(x), by[x.h]?.rel[sym])) : t('p', '이 기간에는 해당하는 소식이 없습니다.', 'mut')); })];
+  }
+  const g = by[nt], a = shown.filter(x => x.h === nt), mk = shown.filter(x => x.h === 'market'), f = h => fresh.filter(x => x.h === h);
+  return [...top, sec('', t('h2', `${sym} 관련 산업`), t('p', '보고 싶은 산업을 눌러 보세요.', 'mut'), el('div', {className: 'tiles'}, G.map(x => el('button', {ariaPressed: String(x.id === nt), onclick: () => { nt = x.id; more = {}; draw(); $('#th').scrollIntoView(); }}, t('b', x.name), t('span', tone(sum(f(x.id)), !f(x.id).length)[0], tone(sum(f(x.id)), !f(x.id).length)[1]), t('small', BIG(x.on[sym]))))), period),
+    el('section', {id: 'th'}, el('div', {className: 'hd'}, t('h2', g.name), tbadge(sum(f(nt)), !f(nt).length)), t('p', g.sum), t('p', f(nt).length ? `${note} ${f(nt).length}건으로 판정했습니다.${f(nt).length < 2 ? ' 기사가 적어 근거가 약합니다.' : ''}` : '최근 2주 동안 새 소식이 없어 판정하지 않았습니다.', 'mut'), a.length ? list('th', a, x => item(x, '', g.rel[sym])) : t('p', '이 기간에는 소식이 없습니다.', 'mut')),
+    sec('', t('h2', '시장 전체 소식'), t('p', '모든 산업에 함께 영향을 주는 금리와 물가 소식입니다.', 'mut'), mk.length ? list('mk', mk, x => item(x)) : t('p', '이 기간에는 소식이 없습니다.', 'mut'))];
+}
 function news() {
   const n = mine(), s = D.M.score, o = s.open;
-  return [sec('', t('h2', `${sym} 관련 뉴스 ${n.length}건`), n.map(x => art(x, null, true))),
+  return [...(D.T ? [...themeNews(), sec('', t('p', `${kst(D.T.made)}에 모은 기사입니다. 긍정과 부정은 그 산업에 좋은 소식인지 나쁜 소식인지를 뜻하며, 주가 예측이 아닙니다. 앱의 확률 계산에는 들어가지 않습니다.`, 'mut'))] : [sec('', t('h2', `${sym} 관련 뉴스 ${n.length}건`), n.map(x => art(x, null, true)))]),
     sec('', t('h2', 'AI 성적표'), t('p', `${s.since}부터 ${s.runs}번 분석했습니다.`), HZ.map(([h, l]) => { const x = s.up[h]; return row(l + ' 확률', !x?.n ? '채점 대기' : x.ep < 12 ? `${x.n}건, 아직 이름` : x.ai < x.base ? '계산값보다 나음' : '계산값보다 못함'); }),
       row('개장 예측', o?.n ? `${o.days}번, 폭 적중 ${(o.hit * 100).toFixed(0)}%` : '채점 대기'), t('p', '첫 채점은 첫 분석 뒤 약 한 달이 지나면 나옵니다.', 'mut'))];
 }
