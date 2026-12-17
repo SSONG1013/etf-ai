@@ -2,7 +2,7 @@
 const RAW = 'https://raw.githubusercontent.com/SSONG1013/etf-ai/main/', ORDER = ['QQQ', 'SPY', 'AIQ'];
 const NAME = {QQQ: '나스닥 100', SPY: 'S&P 500', AIQ: '인공지능·빅데이터'};
 const HZ = [['21', '1개월'], ['126', '6개월'], ['252', '1년'], ['378', '1년 6개월'], ['504', '2년']];
-const TABS = [['now', '지금'], ['look', '전망'], ['chart', '차트'], ['inv', '투자'], ['news', '뉴스']];
+const TABS = [['now', '지금'], ['news', '뉴스'], ['look', '전망'], ['chart', '차트'], ['inv', '투자']];
 const LEAN = {up: '평소보다 강함', flat: '평소 수준', down: '평소보다 약함'}, ENV = {good: '우호', mid: '중립', caution: '주의'}, EF = {plus: ['좋은 영향', 'up'], minus: ['나쁜 영향', 'dn'], mixed: ['엇갈림', '']};
 const $ = s => document.querySelector(s);
 const el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.flat(Infinity).filter(x => x != null && x !== false)); return e; };
@@ -23,9 +23,20 @@ async function get(p, ms = 12000) {
   throw new Error('연결 실패');
 }
 /* 새벽·저녁 보충은 같은 마감 분석을 바탕으로 할 때만 겹쳐 보여준다 */
+/* 분석에 적힌 기사 번호(ids)를 뉴스 목록의 기사로 바꾼다. 뉴스와 전망은 같은 목록을 쓴다 */
+function link(ids, T) {
+  const at = new Map(), list = (T?.news || []).filter(x => ids.includes(x.id)).map((x, i) => {
+    at.set(x.id, i);
+    const g = T.themes.find(g => g.id === x.h), f = g ? Object.keys(g.on) : ['all'];
+    return {...x, k: g?.name || '시장 전체', e: x.z > 0 ? 'plus' : x.z < 0 ? 'minus' : 'mixed', f: f.join(',')};
+  });
+  return {list, by: b => (b || []).filter(([i]) => at.has(i)).map(([i, v]) => [at.get(i), v])};
+}
 function join(L, M, W, T) {
   if (!L?.funds || !M?.funds) throw new Error('자료 오류');
+  if (L.ids) { const k = link(L.ids, T); L.market.news = k.list; for (const s in L.funds) for (const h in L.funds[s].outlook.h) L.funds[s].outlook.h[h].by = k.by(L.funds[s].outlook.h[h].by); }
   if (W && W.date === L.date && W.made > L.made) {
+    if (W.ids) { const k = link(W.ids, T); W.news = k.list; for (const s in W.up) for (const h in W.up[s]) W.up[s][h].by = k.by(W.up[s][h].by); }
     L.dawn = W; L.market = {summary: W.summary, news: W.news, view: W.view};
     for (const s in W.up) for (const h in W.up[s]) if (L.funds[s]?.outlook.h[h]) Object.assign(L.funds[s].outlook.h[h], W.up[s][h]);
   }
@@ -35,7 +46,7 @@ async function load() {
   if (busy) return;
   busy = true; $('#sync').disabled = true;
   try {
-    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json', 'analysis/themes.json'].map(p => p.includes('themes') ? get(p).catch(() => null) : get(p)));
+    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json', 'analysis/themes.json'].map(p => get(p)));
     const keep = JSON.stringify(r); last = Date.now();
     if (keep === raw && D && !D.off) { busy = false; $('#sync').disabled = false; return; } // 바뀐 것이 없으면 읽던 화면을 그대로 둔다
     D = join(...r); D.off = false; raw = keep; mem.set('data', keep);
@@ -74,15 +85,19 @@ function now() {
     gapBox(),
     d && !d.open ? sec('', t('h2', `${sym} 지금`), el('p', {className: 'big num ' + dir(move(sym).v)}, pc(move(sym).v, 2)), t('p', `${move(sym).when} 기준, 그 전날 마감 대비`, 'mut'), move(sym).end && t('p', `마감 뒤 새 분석을 기다리는 중입니다. 확률과 설명은 ${kst(d.made)} 분석입니다.`, 'mut'), t('p', d.note[sym]), x.prev != null && row('1개월 오를 확률', `마감 때 ${x.prev}% → ${x.up}%`)) : null];
 }
+/* 산업별로 확률을 움직인 폭 [id, 이름, %p, 건수] */
+const groups = (by, N) => { const g = {}; for (const [i, v] of by) { const x = N[i], k = g[x.h || x.k] ??= [x.h || '', x.k, 0, 0]; k[2] += v; k[3]++; } return Object.values(g).map(k => [k[0], k[1], Math.round(k[2] * 10) / 10, k[3]]).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2])); };
+/* 뉴스 메뉴의 그 산업으로 간다 */
+function go(id) { tab = 'news'; nv = id ? 'ind' : 'mood'; if (id && id !== 'market') nt = id; more = {}; draw(); const e = id && $(id === 'market' ? '#mk' : '#th'); e ? e.scrollIntoView() : scrollTo(0, 0); }
 function look() {
   const {L, M} = D, f = L.funds[sym], m = M.date === L.date ? M.funds[sym].outlook : {}, N = L.market.news;
-  return [sec('', t('h2', `${sym} 전망`), L.dawn && t('h3', '마감 때 쓴 요약'), t('p', f.outlook.summary), t('p', '최종 확률은 과거 주가로 구한 계산값에 기사와 차트 조정을 더한 값입니다.', 'mut')),
+  return [sec('', t('h2', `${sym} 전망`), L.dawn && t('h3', '마감 때 쓴 요약'), t('p', f.outlook.summary), t('p', `과거 주가로 구한 계산값에, 뉴스 메뉴에 모은 ${mine().length}건과 차트의 영향을 더했습니다.`, 'mut'), el('button', {className: 'more', onclick: () => go('')}, '바탕이 된 뉴스 보기')),
     ...HZ.map(([h, n]) => {
       const x = f.outlook.h[h], g = m[h], part = (l, v) => el('span', {}, l, t('b', v ? sg(v) + '%p' : '0', dir(v))), rg = (a, b) => g ? ` (${pc(g[a], 0)} ~ ${pc(g[b], 0)})` : '';
       return sec('', el('div', {className: 'hd'}, t('h2', n + ' 뒤 오를 확률'), t('span', x.up + '%', 'big num')), x.prev != null && x.prev !== x.up ? t('small', `마감 때 ${x.prev}%`) : null,
-        el('div', {className: 'eq num'}, el('span', {}, '계산값', t('b', x.base + '%')), part('기사', x.news), part('차트 등', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
+        el('div', {className: 'eq num'}, el('span', {}, '계산값', t('b', x.base + '%')), part('뉴스', x.news), part('차트 등', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
         el('div', {className: 'sc'}, [['나쁜 경우', 'bad', 'p10', 'p25', 'dn'], ['보통', 'mid', 'p25', 'p75', ''], ['좋은 경우', 'good', 'p75', 'p90', 'up']].map(([l, k, a, b, c]) => el('p', {}, t('b', l, c), t('small', rg(a, b), 'num'), el('br'), x[k]))),
-        x.by?.length ? el('details', {}, t('summary', `확률을 움직인 기사 ${x.by.length}건`), x.by.filter(([i]) => N[i]).map(([i, v]) => art(N[i], v))) : null);
+        x.by?.length ? el('details', {}, t('summary', '어떤 뉴스가 움직였나요?'), t('p', '산업을 누르면 그 뉴스로 갑니다.', 'mut'), groups(x.by, N).map(([id, k, v, c]) => el('button', {className: 'row to', onclick: () => go(id)}, t('span', `${k} ${c}건`), t('b', v ? sg(v, 1) + '%p' : '거의 없음', 'num ' + dir(v)))), t('h3', '영향이 큰 기사'), x.by.slice(0, 3).map(([i, v]) => art(N[i], v)), t('p', '비슷한 소식은 줄여서 세고, 오래된 소식일수록 작게 셉니다. 반올림 때문에 합계가 조금 다를 수 있습니다.', 'mut')) : null);
     }), sec('', t('p', '괄호 안은 그 경우의 수익률 폭입니다. 10번 중 2번꼴로 이 폭을 벗어날 수 있고, 1년이 넘는 전망은 맞히기 어렵습니다.', 'mut'))];
 }
 /* 차트 그림: 지금 가격을 1,000원으로 바꿔 그린다. 실제 가격은 싣지 않는다 */
@@ -148,7 +163,7 @@ function chart() {
       t('h3', '이 생각이 틀렸다고 볼 가격'), el('p', {}, t('b', `${md(D.L.date)} 마감 가격에서 ${pc(c.invalid.pct)}. `), c.invalid.text))];
 }
 /* 투자: 같은 종목을 뉴스·이슈·동향 관점과 차트 관점으로 나눠 본다 */
-const SEG = [['news', '뉴스·이슈·동향'], ['chart', '차트'], ['all', '종합']], TREND = ['시장 흐름', '금리·물가', '경기·고용'];
+const SEG = [['news', '뉴스·이슈·동향'], ['chart', '차트'], ['all', '종합']], TREND = ['시장 전체', '시장 흐름', '금리·물가', '경기·고용'];
 /* 판정은 기사 점수에서 계산한다. 1개월 확률을 움직인 폭의 합이 0.5%p보다 작으면 중립 */
 const GROUP = {issue: ['뉴스·이슈', '기업, 반도체, AI 투자, 지수 구성', k => !TREND.includes(k)], trend: ['시장·경제 동향', '시장 흐름, 금리와 물가, 경기와 고용', k => TREND.includes(k)]};
 const sumBy = (g, h) => Math.round((D.L.funds[sym].outlook.h[h].by || []).reduce((v, [i, x]) => v + (D.L.market.news[i] && GROUP[g][2](D.L.market.news[i].k) ? x : 0), 0) * 10) / 10;
@@ -158,7 +173,7 @@ const jrow = g => el('div', {className: 'row'}, t('span', GROUP[g][0]), badge(g)
 function invNews() {
   const h = D.L.funds[sym].outlook.h, N = D.L.market.news, by = new Map(h['21'].by || []), all = mine().map(x => [x, by.get(N.indexOf(x))]).sort((a, b) => Math.abs(b[1] || 0) - Math.abs(a[1] || 0)), note = D.L.dawn?.note?.[sym];
   const pp = v => v ? sg(v, 1) + '%p' : '0', box = g => {
-    const n = all.filter(([x]) => GROUP[g][2](x.k)), of = e => n.filter(([x]) => x.e === e), part = (l, e) => [t('h3', `${l} ${of(e).length}건`), of(e).length ? of(e).map(([x, v]) => art(x, v, true)) : t('p', '해당하는 소식이 없습니다.', 'mut')], mix = of('mixed');
+    const n = all.filter(([x]) => GROUP[g][2](x.k)), of = e => n.filter(([x]) => x.e === e), part = (l, e) => [t('h3', `${l} ${of(e).length}건`), of(e).length ? list(g + e, of(e), ([x, v]) => art(x, v, true)) : t('p', '해당하는 소식이 없습니다.', 'mut')], mix = of('mixed');
     return sec('', el('div', {className: 'hd'}, t('h2', GROUP[g][0]), badge(g)), t('p', `${sym}에는 ${judge(g)[3]}`, 'verdict'), D.L.market.view?.[g] && t('p', D.L.market.view[g]), [['21', '1개월'], ['126', '6개월'], ['252', '1년']].map(([k, l]) => row(`${l} 확률에 준 영향`, pp(sumBy(g, k)), dir(sumBy(g, k)))),
       part('긍정적인 이유', 'plus'), part('부정적인 이유', 'minus'), mix.length ? el('details', {}, t('summary', `영향이 엇갈리는 소식 ${mix.length}건`), mix.map(([x]) => art(x, null, true))) : null);
   };
@@ -177,16 +192,19 @@ function invAll() {
     sec('', t('h2', '한 달 예산을 나눠 샀다면'), row('매주 4번에 나눠 사기', `평균 ${pc(s.week4.avg, 2)}`), row('5% 떨어지면 사기', `평균 ${pc(s.dip5.avg, 2)}`), t('p', `매달 첫날 한 번에 산 것과 비교해 같은 돈으로 얼마나 더 샀는지입니다. 과거 ${s.week4.n}개월 자료이며, 0에 가까우면 차이가 거의 없다는 뜻입니다.`, 'mut'))];
 }
 const inv = () => [el('div', {className: 'seg', role: 'group', ariaLabel: '투자 분석 관점'}, SEG.map(([k, l]) => el('button', {ariaPressed: String(seg === k), onclick: () => { seg = k; draw(); scrollTo(0, 0); }}, l))), ...({news: invNews, chart: invChart, all: invAll})[seg]()];
-/* 뉴스: 산업 테마. 판정은 최근 2주 기사의 세기(z)에 그 산업의 비중(on)을 곱해 더한다. 앱의 확률 계산과는 따로다 */
+/* 뉴스: 산업 테마. 판정은 최근 2주 기사의 세기(z)에 그 산업의 비중(on)을 곱해 더한다. 같은 기사가 전망의 확률도 움직인다 */
 const DAYS = 14, BIG = v => v >= 1 ? '비중 큼' : v >= .6 ? '비중 중간' : '비중 작음', MOOD = [['up', '▲ 긍정적인 소식', 'u', z => z > 0], ['dn', '▼ 부정적인 소식', 'd', z => z < 0], ['mx', '■ 엇갈리는 소식', 'm', z => !z]];
 let nv = 'mood', nq = 'all', nm = 'all', nt = 'chip', more = {};
 const tone = (v, none) => none ? ['새 소식 없음', ''] : v >= 1 ? ['▲ 긍정적', 'up'] : v <= -1 ? ['▼ 부정적', 'dn'] : ['■ 중립', ''];
 const tbadge = (v, none) => t('span', tone(v, none)[0], 'jd ' + tone(v, none)[1]);
-const item = (x, tag, rel) => el('details', {className: 'it'}, el('summary', {}, el('span', {}, el('small', {}, t('b', x.z > 0 ? '좋은 소식' : x.z < 0 ? '나쁜 소식' : '엇갈림', dir(x.z)), `${tag ? ' · ' + tag : ''} · ${md(x.d)}`), t('b', x.t, 'tt'))),
-  el('dl', {}, [['무슨 일인가요?', x.x], ['왜 중요한가요?', x.w], rel && [`${sym}와 무슨 관계인가요?`, rel], ['앞으로 무엇을 확인하면 되나요?', x.c], ['어려운 말 풀이', x.g]].filter(Boolean).map(([q, a]) => [t('dt', q), t('dd', a)]), t('dt', '원문'), el('dd', {}, /^https:\/\//.test(x.u) ? el('a', {href: x.u, target: '_blank', rel: 'noopener noreferrer'}, x.s + '에서 보기') : x.s)));
+const eff = (x, h) => { const i = D.L.market.news.findIndex(n => n.id === x.id); return i < 0 ? null : (D.L.funds[sym].outlook.h[h].by || []).find(b => b[0] === i)?.[1] || 0; };
+const efft = v => v == null ? '다음 분석부터 반영' : v ? sg(v, 1) + '%p' : '거의 없음';
+const item = (x, tag, rel) => el('details', {className: 'it'}, el('summary', {}, el('span', {}, el('small', {}, t('b', x.z > 0 ? '좋은 소식' : x.z < 0 ? '나쁜 소식' : '엇갈림', dir(x.z)), `${tag ? ' · ' + tag : ''} · ${md(x.d)}`), t('b', x.t, 'tt'), el('small', {}, `${sym} 1개월 전망에 준 영향 `, t('b', efft(eff(x, '21')), 'num ' + dir(eff(x, '21') || 0))))),
+  el('dl', {}, [['무슨 일인가요?', x.x], ['왜 중요한가요?', x.w], rel && [`${sym}와 무슨 관계인가요?`, rel], ['앞으로 무엇을 확인하면 되나요?', x.c], ['어려운 말 풀이', x.g]].filter(Boolean).map(([q, a]) => [t('dt', q), t('dd', a)]), t('dt', '전망에 준 영향'), t('dd', `1개월 ${efft(eff(x, '21'))}, 6개월 ${efft(eff(x, '126'))}, 1년 ${efft(eff(x, '252'))}`), t('dt', '원문'), el('dd', {}, /^https:\/\//.test(x.u) ? el('a', {href: x.u, target: '_blank', rel: 'noopener noreferrer'}, x.s + '에서 보기') : x.s)));
 /* 긴 목록은 5개씩 펼친다 */
 const list = (k, a, f) => { const n = more[k] || 5; return [a.slice(0, n).map(f), a.length > n && el('button', {className: 'more', onclick: () => { more[k] = n + 10; draw(); }}, `${a.length - n}건 더 보기`)]; };
 const seg2 = (id, o, v, f) => el('div', {className: 'seg ' + id, role: 'group'}, o.map(([k, l]) => el('button', {ariaPressed: String(v === k), onclick: () => { f(k); more = {}; draw(); }}, l)));
+const out = () => { const x = D.L.funds[sym].outlook.h['21']; return el('div', {className: 'flow'}, t('b', '이 뉴스로 계산한 전망'), row('뉴스가 1개월 확률을 움직인 폭', x.news ? sg(x.news) + '%p' : '0', dir(x.news)), row('1개월 뒤 오를 확률', x.up + '%'), el('button', {className: 'more', onclick: () => { tab = 'look'; draw(); scrollTo(0, 0); }}, '전망 자세히 보기')); };
 function themeNews() {
   const T = D.T, G = T.themes.filter(g => g.on[sym]), by = Object.fromEntries(G.map(g => [g.id, g])), since = new Date(+at(T.made) - DAYS * 864e5).toISOString().slice(0, 10);
   const all = T.news.filter(x => x.h === 'market' || by[x.h]), fresh = all.filter(x => x.d >= since), w = x => by[x.h]?.on[sym] ?? 1, name = x => by[x.h]?.name || '시장 전체', sum = a => a.reduce((v, x) => v + x.z, 0);
@@ -197,18 +215,18 @@ function themeNews() {
   if (nv === 'mood') {
     const u = fresh.reduce((v, x) => v + Math.max(0, x.z) * w(x), 0), d = fresh.reduce((v, x) => v + Math.max(0, -x.z) * w(x), 0), mx = Math.max(u, d) || 1, line = (l, v, c, k) => el('div', {}, t('span', l), SVG('svg', {viewBox: '0 0 100 10', preserveAspectRatio: 'none', class: 'bar', 'aria-hidden': 'true'}, SVG('rect', {width: Math.max(1, v / mx * 100), height: 10, class: c})), t('b', v.toFixed(1) + '점', 'num'));
     return [...top, sec('', el('div', {className: 'hd'}, t('h2', `${sym} 소식 한눈에`), tbadge(u - d, !fresh.length)), t('p', !fresh.length ? '최근 2주 동안 새 소식이 없습니다.' : Math.abs(u - d) < 1 ? '좋은 소식과 나쁜 소식의 힘이 비슷합니다.' : u > d ? '좋은 소식의 힘이 더 큽니다.' : '나쁜 소식의 힘이 더 큽니다.', 'verdict'),
-        el('div', {className: 'bars'}, line('긍정', u, 'b3'), line('부정', d, 'b4')), t('p', `${note} ${fresh.length}건의 점수입니다. 큰 소식일수록, ${sym}에서 비중이 큰 산업일수록 점수가 높습니다.`, 'mut'), period, seg2('four', [['all', '전체'], ['up', '긍정'], ['dn', '부정'], ['mx', '엇갈림']], nq, k => nq = k)),
+        el('div', {className: 'bars'}, line('긍정', u, 'b3'), line('부정', d, 'b4')), t('p', `${note} ${fresh.length}건의 점수입니다. 큰 소식일수록, ${sym}에서 비중이 큰 산업일수록 점수가 높습니다.`, 'mut'), out(), period, seg2('four', [['all', '전체'], ['up', '긍정'], ['dn', '부정'], ['mx', '엇갈림']], nq, k => nq = k)),
       ...MOOD.filter(g => nq === 'all' || nq === g[0]).map(([k, l, c, f]) => { const a = shown.filter(x => f(x.z)); return sec('side ' + c, el('div', {className: 'hd'}, t('h2', l), t('small', a.length + '건')), a.length ? list(k, a, x => item(x, name(x), by[x.h]?.rel[sym])) : t('p', '이 기간에는 해당하는 소식이 없습니다.', 'mut')); })];
   }
   const g = by[nt], a = shown.filter(x => x.h === nt), mk = shown.filter(x => x.h === 'market'), f = h => fresh.filter(x => x.h === h);
   return [...top, sec('', t('h2', `${sym} 관련 산업`), t('p', '보고 싶은 산업을 눌러 보세요.', 'mut'), el('div', {className: 'tiles'}, G.map(x => el('button', {ariaPressed: String(x.id === nt), onclick: () => { nt = x.id; more = {}; draw(); $('#th').scrollIntoView(); }}, t('b', x.name), t('span', tone(sum(f(x.id)), !f(x.id).length)[0], tone(sum(f(x.id)), !f(x.id).length)[1]), t('small', BIG(x.on[sym]))))), period),
     el('section', {id: 'th'}, el('div', {className: 'hd'}, t('h2', g.name), tbadge(sum(f(nt)), !f(nt).length)), t('p', g.sum), t('p', f(nt).length ? `${note} ${f(nt).length}건으로 판정했습니다.${f(nt).length < 2 ? ' 기사가 적어 근거가 약합니다.' : ''}` : '최근 2주 동안 새 소식이 없어 판정하지 않았습니다.', 'mut'), a.length ? list('th', a, x => item(x, '', g.rel[sym])) : t('p', '이 기간에는 소식이 없습니다.', 'mut')),
-    sec('', t('h2', '시장 전체 소식'), t('p', '모든 산업에 함께 영향을 주는 금리와 물가 소식입니다.', 'mut'), mk.length ? list('mk', mk, x => item(x)) : t('p', '이 기간에는 소식이 없습니다.', 'mut'))];
+    el('section', {id: 'mk'}, t('h2', '시장 전체 소식'), t('p', '모든 산업에 함께 영향을 주는 금리와 물가 소식입니다.', 'mut'), mk.length ? list('mk', mk, x => item(x)) : t('p', '이 기간에는 소식이 없습니다.', 'mut'))];
 }
 function news() {
   const n = mine(), s = D.M.score, o = s.open;
-  return [...(D.T ? [...themeNews(), sec('', t('p', `${kst(D.T.made)}에 모은 기사입니다. 긍정과 부정은 그 산업에 좋은 소식인지 나쁜 소식인지를 뜻하며, 주가 예측이 아닙니다. 앱의 확률 계산에는 들어가지 않습니다.`, 'mut'))] : [sec('', t('h2', `${sym} 관련 뉴스 ${n.length}건`), n.map(x => art(x, null, true)))]),
-    sec('', t('h2', 'AI 성적표'), t('p', `${s.since}부터 ${s.runs}번 분석했습니다.`), HZ.map(([h, l]) => { const x = s.up[h]; return row(l + ' 확률', !x?.n ? '채점 대기' : x.ep < 12 ? `${x.n}건, 아직 이름` : x.ai < x.base ? '계산값보다 나음' : '계산값보다 못함'); }),
+  return [...(D.T ? [...themeNews(), sec('', t('p', `${kst(D.T.made)}에 모은 기사입니다. 긍정과 부정은 그 산업에 좋은 소식인지 나쁜 소식인지를 뜻합니다. 위의 판정은 최근 2주 기사만, 전망은 10월부터 모은 기사를 오래될수록 작게 세어 계산하므로 방향이 다를 수 있습니다.`, 'mut'))] : [sec('', t('h2', `${sym} 관련 뉴스 ${n.length}건`), n.map(x => art(x, null, true)))]),
+    sec('', t('h2', 'AI 성적표'), t('p', s.v === 2 && s.runs ? `${s.since}부터 ${s.runs}번 분석했습니다.` : '뉴스와 전망을 연결한 분석부터 새로 채점합니다.'), HZ.map(([h, l]) => { const x = s.up[h]; return row(l + ' 확률', !x?.n ? '채점 대기' : x.ep < 12 ? `${x.n}건, 아직 이름` : x.ai < x.base ? '계산값보다 나음' : '계산값보다 못함'); }),
       row('개장 예측', o?.n ? `${o.days}번, 폭 적중 ${(o.hit * 100).toFixed(0)}%` : '채점 대기'), t('p', '첫 채점은 첫 분석 뒤 약 한 달이 지나면 나옵니다.', 'mut'))];
 }
 const PAGE = {now, look, chart, inv, news};

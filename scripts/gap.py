@@ -35,9 +35,9 @@ def stats(bars, weekday=False):
             "cover": {"n": n, "hit": hit / n} if n else None}
 
 
-def predict(g, news, sym, made):
+def predict(g, news, sym, made, t):
     base = round(g["up"] * 100)
-    adj, by = N.effect(news, sym, "open", made)
+    adj, by = N.effect(t, news, sym, "open", made)
     up = max(1, min(99, base + adj))
     shift = quant(g["q"], 1 - g["up"]) - quant(g["q"], 1 - (g["up"] + (up - base) / 100))  # 위로 열릴 비율이 up이 되도록 폭 전체를 옮긴다
     return {"base": base, "news": adj, "by": by, "up": up, **{k: round(quant(g["q"], p) + shift, 5) for k, p in (("p10", .1), ("p50", .5), ("p90", .9))}}

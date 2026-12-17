@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """산업 테마 뉴스: 새 기사를 검사해 analysis/themes.json에 더한다. 사용: python3 scripts/themes.py 초안.json
-이미 실린 기사는 고치거나 지우지 않는다. 확률 계산에는 쓰지 않는다."""
+이미 실린 기사는 고치거나 지우지 않는다. 여기 실린 기사가 전망의 확률을 움직인다."""
 import json
 import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+import market_day
+import news as N
 from check import ORDERS, PRICE
 
 FILE = Path(__file__).resolve().parent.parent / "analysis" / "themes.json"
@@ -14,7 +16,7 @@ SINCE, MOST = "2026-10-01", 15
 TEXT = {"t": (10, 70), "x": (15, 260), "w": (15, 220), "c": (5, 120), "g": (8, 120), "s": (2, 40)}
 
 
-def merge(draft, old, now):
+def merge(draft, old, now, last):
     """(새 자료, 오류 목록, 더한 기사 수)"""
     err, ids = [], [t["id"] for t in old["themes"]]
     have = {(x["u"], x["t"]) for x in old["news"]}
@@ -35,6 +37,10 @@ def merge(draft, old, now):
             err.append(f"news[{i}].h: {', '.join(ids)}, market 중 하나")
         if type(x.get("z")) is not int or abs(x["z"]) > 3:
             err.append(f"news[{i}].z: -3~3 정수")
+        if x.get("r") not in N.REACH:
+            err.append(f"news[{i}].r: short, mid, long 중 하나")
+        if type(x.get("after")) is not bool or (x["after"] and str(x.get("d")) < last):
+            err.append(f"news[{i}].after: 마지막 정규장 마감({last}) 뒤에 나왔으면 true, 아니거나 모르면 false")
         try:
             if not SINCE <= date.fromisoformat(x["d"]).isoformat() <= now.date().isoformat():
                 err.append(f"news[{i}].d: {SINCE}부터 오늘까지")
@@ -52,14 +58,16 @@ def merge(draft, old, now):
             err.append(f"sum.{k}: 없는 테마")
         else:
             new["themes"][ids.index(k)]["sum"] = v
-    keep = ("h", "d", "z", "t", "x", "w", "c", "g", "s", "u")
-    new["news"] = sorted([{k: x.get(k) for k in keep} for x in news] + old["news"], key=lambda x: str(x["d"]), reverse=True)
+    keep, top = ("h", "d", "z", "r", "t", "x", "w", "c", "g", "s", "u"), max((x["id"] for x in old["news"]), default=0)
+    add = [{"id": top + i + 1, **{k: x.get(k) for k in keep}, **({"a": last} if x.get("after") else {})} for i, x in enumerate(news)]
+    new["news"] = sorted(add + old["news"], key=lambda x: str(x["d"]), reverse=True)
     new["made"] = now.strftime("%Y-%m-%dT%H:%MZ")
     return new, err, len(news)
 
 
 if __name__ == "__main__":
-    new, err, n = merge(json.loads(Path(sys.argv[1]).read_text("utf-8")), json.loads(FILE.read_text("utf-8")), datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    new, err, n = merge(json.loads(Path(sys.argv[1]).read_text("utf-8")), json.loads(FILE.read_text("utf-8")), now, market_day.status(now)["last"])
     if err:
         sys.exit("\n".join(err))
     FILE.write_text(json.dumps(new, ensure_ascii=False, indent=1), "utf-8")

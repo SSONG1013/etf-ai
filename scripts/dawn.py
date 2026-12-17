@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""새벽 보충과 휴장일 뉴스: 최신 마감 분석에 새 기사를 넣어 기사 조정만 다시 계산한다. 사용: python3 scripts/dawn.py 초안.json
+"""새벽 보충과 휴장일 뉴스: themes.json에 더해진 새 기사로 마감 분석의 기사 조정만 다시 계산한다. 사용: python3 scripts/dawn.py 초안.json
 장이 닫혀 있으면(휴장일, 평일 저녁) 다음 장이 어떻게 열릴지도 계산한다.
 계산값과 차트 조정은 마감 분석 그대로다. 검사를 통과하면 analysis/dawn.json 을 쓴다. 마감 분석과 성적표는 건드리지 않는다."""
 import copy
@@ -16,7 +16,7 @@ from check import ORDER, ORDERS, PRICE, check
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def build(draft, latest, metrics, live, now):
+def build(draft, latest, metrics, live, now, t=None):
     """(보충 자료, 오류 목록)"""
     err = []
     day = market_day.status(now)
@@ -28,8 +28,11 @@ def build(draft, latest, metrics, live, now):
         return None, ["장중 자료(data/live.json)가 없거나 오래됨"]
     made = now.strftime("%Y-%m-%dT%H:%MZ")
     a = copy.deepcopy(latest)
-    a["made"], a["market"] = made, {k: draft[k] for k in ("summary", "view", "news") if k in draft}
-    err += check(N.fill(a, metrics), metrics)
+    t = t or N.load()
+    a["made"], a["market"] = made, {"summary": draft["summary"], "view": draft["view"]}
+    if "news" in draft:
+        err.append("news: 초안에 기사를 넣지 말고 themes.py로 먼저 더할 것")
+    err += check(N.fill(a, metrics, t, t["news"]), metrics, t)
     if set(draft["note"]) != set(ORDER):
         err.append("note: 다섯 종목이 모두 있어야 함")
     for s, v in draft["note"].items():
@@ -38,17 +41,13 @@ def build(draft, latest, metrics, live, now):
     old = latest["funds"]
     up = {s: {h: {"news": x["news"], "by": x["by"], "up": x["up"], "prev": old[s]["outlook"]["h"][h]["up"]} for h, x in f["outlook"]["h"].items()}
           for s, f in a["funds"].items()}
-    out = {"date": latest["date"], "made": made, "model": draft["model"], "summary": draft["summary"], "note": draft["note"], "closed": closed, "news": a["market"]["news"], "up": up}
-    if "view" in draft:
-        out["view"] = draft["view"]
+    out = {"date": latest["date"], "made": made, "model": draft["model"], "summary": draft["summary"], "note": draft["note"], "closed": closed, "v": 2, "ids": a["ids"], "view": draft["view"], "up": up}
     if fresh:
         out.update(at=live["at"], move=live["move"])
     if not closed:
         return {**out, "at": live["at"], "move": live["move"]}, err
-    for i, x in enumerate(draft["news"]):
-        if type(x.get("after")) is not bool or (x["after"] and x["d"] < latest["date"]):
-            err.append(f"news[{i}].after: 마지막 마감 뒤에 나왔으면 true, 아니면 false")
-    return {**out, "next": day["next"], "opens": day["opens"], "break": day["break"], "open": {s: gap.predict(metrics["funds"][s]["gap" if day["break"] else "gap1"], draft["news"], s, made) for s in ORDER}}, err
+    late = [x for x in t["news"] if x.get("a") == latest["date"]]  # 마지막 마감 뒤에 나온 기사만
+    return {**out, "next": day["next"], "opens": day["opens"], "break": day["break"], "open": {s: gap.predict(metrics["funds"][s]["gap" if day["break"] else "gap1"], late, s, made, t) for s in ORDER}}, err
 
 
 if __name__ == "__main__":

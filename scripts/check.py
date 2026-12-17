@@ -10,12 +10,12 @@ import news as N
 ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
 ROOM = N.AI
-KINDS = ("시장 흐름", "금리·물가", "AI·반도체", "실적·투자", "지수·상품", "경기·고용", "기타")
 ORDERS = re.compile(r"(매수|매도)\s*(하세요|하십시오|추천|권장)|사세요|파세요|반드시 오|무조건|확실히 (오|내)")
 PRICE = re.compile(r"\$\s*\d|\d[\d,.]*\s*달러(?!\s*(규모|어치))")
 
 
-def check(a, m):
+def check(a, m, t=None):
+    t = t or N.load()
     err = []
     bad = lambda w, t: err.append(f"{w}: {t}")
 
@@ -37,36 +37,16 @@ def check(a, m):
         if a["date"] != m["date"]:
             bad("date", f"지표 날짜 {m['date']}와 달라야 할 이유가 없음")
         text("market.summary", a["market"]["summary"], 30, 400, False)
-        view = a["market"].get("view")
-        if view is not None:
-            if set(view) != {"issue", "trend"}:
-                bad("market.view", "issue와 trend가 모두 있어야 함")
-            for k, v in view.items():
-                text("market.view." + k, v, 60, 500)
-        news = a["market"]["news"]
-        if not 6 <= len(news) <= 12:
-            bad("market.news", "6~12개여야 함")
-        if len({x["u"] for x in news}) < 5:
-            bad("market.news", "서로 다른 기사 주소가 5개 이상이어야 함")
-        if not {"plus", "minus"} <= {x["e"] for x in news}:
-            bad("market.news", "좋은 쪽과 나쁜 쪽 기사가 모두 있어야 함")
-        for i, x in enumerate(news):
-            text(f"news[{i}].t", x["t"], 10, 260, False)
-            text(f"news[{i}].w", x["w"], 8, 220)
-            if not re.match(r"^https://[^\s]+$", x["u"]) or not x["s"]:
-                bad(f"news[{i}]", "출처 이름과 https 주소 필요")
-            if x["e"] not in ("plus", "minus", "mixed") or x["k"] not in KINDS:
-                bad(f"news[{i}]", "e 또는 k 값 오류")
-            if type(x["z"]) is not int or not 0 <= x["z"] <= 3 or x["r"] not in N.REACH:
-                bad(f"news[{i}]", "z는 0~3, r은 short/mid/long")
-            elif x["k"] == "시장 흐름" and x["z"] > 1:
-                bad(f"news[{i}].z", "시장 흐름 기사는 이미 주가에 들어 있으므로 0~1만 가능")
-            elif x["e"] == "mixed" and x["z"]:
-                bad(f"news[{i}].z", "엇갈림이면 0이어야 함")
-            if not re.match(r"^\d{4}-\d\d-\d\d$", x["d"]) or x["d"] > a["made"][:10]:
-                bad(f"news[{i}].d", "기사 날짜가 필요하고 분석일보다 늦을 수 없음")
-            if x["f"] != "all" and not set(x["f"].split(",")) <= set(ORDER):
-                bad(f"news[{i}].f", "종목코드 오류")
+        if set(a["market"]) != {"summary", "view"}:
+            bad("market", "summary와 view만 쓸 것. 기사는 themes.json에 있다")
+        view = a["market"]["view"]
+        if set(view) != {"issue", "trend"}:
+            bad("market.view", "issue와 trend가 모두 있어야 함")
+        for k, v in view.items():
+            text("market.view." + k, v, 60, 500)
+        news = N.pick(t, a["ids"])
+        if a.get("v") != 2 or len(news) != len(a["ids"]) or len(news) < 6:
+            bad("ids", "themes.json의 기사가 6개 이상 연결되어야 함")
         if list(a["funds"]) != ORDER:
             bad("funds", "다섯 종목이 순서대로 있어야 함")
         for s in ORDER:
@@ -91,7 +71,7 @@ def check(a, m):
                     bad(f"{s}.outlook.{h}.base", f"지표의 과거 확률 {base}을 그대로 적을 것")
                 if type(x["ai"]) is not int or abs(x["ai"]) > room:
                     bad(f"{s}.outlook.{h}.ai", f"기사 밖의 근거로 움직인 폭. 정수이고 ±{room} 안이어야 함")
-                n, by = N.effect(news, s, h, a["made"])
+                n, by = N.effect(t, news, s, h, a["made"])
                 if x["news"] != n or x["by"] != by or x["up"] != max(1, min(99, base + n + x["ai"])):
                     bad(f"{s}.outlook.{h}", "기사 조정이 공식과 다름. check.py를 다시 실행할 것")
                 for k in ("good", "mid", "bad"):
@@ -114,8 +94,9 @@ def check(a, m):
 if __name__ == "__main__":
     p = Path(sys.argv[1])
     a, m = (json.loads(x.read_text("utf-8")) for x in (p, ROOT / "data" / "metrics.json"))
+    t = N.load()
     try:
-        p.write_text(json.dumps(N.fill(a, m), ensure_ascii=False, indent=1), "utf-8")  # 기사 조정과 최종 확률을 계산해 넣는다
+        p.write_text(json.dumps(N.fill(a, m, t, N.upto(t, a["date"])), ensure_ascii=False, indent=1), "utf-8")  # 기사 조정과 최종 확률을 계산해 넣는다
     except (KeyError, TypeError, ValueError, AttributeError) as e:
         print("기사 조정을 계산하지 못함:", repr(e))
     e = check(a, m)

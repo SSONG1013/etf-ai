@@ -26,8 +26,8 @@ def independent(idx, h):
 
 
 def score(folder, series):
-    runs = load(folder)
-    res = {"runs": len(runs), "since": runs[0]["date"] if runs else None, "up": {}, "chart": None, "paper": {}}
+    runs = [a for a in load(folder) if a.get("v") == 2]  # 뉴스와 전망을 연결한 뒤의 분석만 채점한다
+    res = {"v": 2, "runs": len(runs), "since": runs[0]["date"] if runs else None, "up": {}, "chart": None, "paper": {}}
     pos = {s: {d: i for i, d in enumerate(v[0])} for s, v in series.items()}
     for h in H:
         ai = base = news = n = 0
