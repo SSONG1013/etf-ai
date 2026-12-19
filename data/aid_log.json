@@ -12,5 +12,12 @@
   "TQQQ": "sell",
   "SPY": "sell",
   "AIQ": "mid"
+ },
+ "2026-12-18": {
+  "QQQ": "sell",
+  "QLD": "sell",
+  "TQQQ": "sell",
+  "SPY": "mid",
+  "AIQ": "sell"
  }
 }
