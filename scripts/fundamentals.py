@@ -118,6 +118,16 @@ def ttm(q, back=0):
     return sum(v for _, v in s)
 
 
+def err(e):
+    """실패 까닭을 짧게. HTTP 오류면 응답 앞부분도 남긴다"""
+    body = ""
+    try:
+        body = e.read()[:160].decode("utf-8", "replace").replace("\n", " ")
+    except Exception:
+        pass
+    return (repr(e) + (" " + body if body else ""))[:220]
+
+
 def ratio(a, b, n=4):
     return round(a / b, n) if a is not None and b not in (None, 0) else None
 
@@ -133,11 +143,48 @@ def latest_filing(facts):
 
 
 def analyze(facts, cik, today):
+    """SEC 자료로 분석"""
     q, notes = {}, []
     for k, v in TAGS.items():
         q[k], n = quarters(facts, v)
         if k == "rev":
             notes += n
+    stock = {k: point(facts, v)[1] for k, v in STOCK.items()}
+    f = latest_filing(facts)
+    return build(q, stock, notes, today, "SEC 공시",
+                 f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=10-&dateb=&owner=include&count=40",
+                 {"form": f["form"], "date": f["filed"], "accn": f.get("accn")} if f else None)
+
+
+# Tiingo 재무제표의 항목 이름. SEC를 받지 못할 때 쓰고, 둘 다 받으면 서로 대조한다
+TCODE = {"rev": "revenue", "gross": "grossProfit", "op": "opinc", "net": "netinc", "rnd": "rnd", "ocf": "ncfo", "capex": "capex", "sbc": "sbcomp"}
+TSTOCK = {"cash": "cashAndEq", "debt": "debt", "equity": "equity"}
+
+
+def tiingo(sym, token):
+    """({항목: [(분기 끝난 날, 값)]}, {시점 항목: 값}, 쓸 수 있던 항목 이름들)"""
+    rows = get(f"https://api.tiingo.com/tiingo/fundamentals/{sym.replace('.', '-').lower()}/statements?startDate=2022-01-01",
+               {"Authorization": "Token " + token})
+    q, stock, codes = {k: {} for k in TCODE}, {}, set()
+    for r in sorted(rows, key=lambda r: r["date"]):
+        if not 1 <= int(r.get("quarter") or 0) <= 4:
+            continue
+        vals = {}
+        for part in (r.get("statementData") or {}).values():
+            for x in part or []:
+                vals[x["dataCode"]] = x["value"]
+        codes |= set(vals)
+        for k, c in TCODE.items():
+            if vals.get(c) is not None:
+                q[k][r["date"][:10]] = abs(vals[c]) if k == "capex" else vals[c]
+        for k, c in TSTOCK.items():
+            if vals.get(c) is not None:
+                stock[k] = vals[c]
+    return {k: sorted(v.items()) for k, v in q.items()}, stock, codes
+
+
+def build(q, stock, notes, today, origin, src, filed):
+    """분기 자료로 성장·이익률·현금을 계산하고 자료를 검사한다. 출처와 관계없이 같은 계산"""
     rev = q["rev"]
     if len(rev) < 8:
         return {"ok": False, "check": {"grade": "fail", "notes": [f"분기 매출이 {len(rev)}개뿐이라 1년 전과 견줄 수 없음(새로 상장한 회사일 수 있음)"]}}
@@ -150,10 +197,7 @@ def analyze(facts, cik, today):
         old = [w for d, w in rev if 350 <= days(d, e) <= 380]
         yoy.append(round(v / old[0] - 1, 4) if old and old[0] else None)
     fcf = t["ocf"] - t["capex"] if t["ocf"] is not None and t["capex"] is not None else None
-    _, cash = point(facts, STOCK["cash"])
-    _, debt = point(facts, STOCK["debt"])
-    _, eq = point(facts, STOCK["equity"])
-    f = latest_filing(facts)
+    cash, debt, eq = stock.get("cash"), stock.get("debt"), stock.get("equity")
     # 신뢰도 검사
     age = days(last, today)
     if age > STALE:
@@ -180,8 +224,7 @@ def analyze(facts, cik, today):
         "safety": {"net_cash_rev": ratio((cash or 0) - (debt or 0), t["rev"]) if cash is not None else None,
                    "debt_equity": ratio(debt, eq)},
         "check": {"grade": grade, "notes": notes},
-        "src": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=10-&dateb=&owner=include&count=40",
-        "filed": {"form": f["form"], "date": f["filed"], "accn": f.get("accn")} if f else None,
+        "origin": origin, "src": src, "filed": filed, "ttm_rev": t["rev"],
     }
     out["flags"] = flags(out)
     return out
@@ -231,13 +274,13 @@ def main():
     except Exception as e:
         print("SEC 종목 목록을 받지 못해 holdings.json의 번호를 씁니다:", repr(e)[:80])
     names = sorted({s for rows in hold["funds"].values() for s, _ in rows})
-    comp = {}
+    comp, token, shown = {}, os.environ.get("TIINGO_TOKEN"), False
     for s in names:
         c = cik.get(s)
         if not c:
             comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["SEC 목록에 없음(외국 회사나 아직 등록 전인 회사)"]}}
-            continue
-        try:
+        else:
+          try:
             doc = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{c}.json")
             facts, who = doc["facts"], doc.get("entityName", "")
             want = hold.get("entity", {}).get(s)
@@ -248,10 +291,32 @@ def main():
             else:
                 comp[s] = analyze(facts, c, today)
                 comp[s]["entity"] = who
-        except Exception as e:  # 한 회사가 실패해도 나머지는 계속
-            comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["받기 실패: " + repr(e)[:100]]}}
-        time.sleep(.2)  # SEC 요청 한도(초당 10번) 아래로
-    out = {"made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "holdings": hold["asof"], "names": hold.get("names", {}),
+          except Exception as e:  # 한 회사가 실패해도 나머지는 계속
+            comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["SEC 받기 실패: " + err(e)]}}
+          time.sleep(.2)  # SEC 요청 한도(초당 10번) 아래로
+        if not token:
+            continue
+        try:  # 두 번째 출처: SEC를 못 받았으면 대신 쓰고, 받았으면 최근 4개 분기 매출을 대조한다
+            q, stock, codes = tiingo(s, token)
+            if not shown:
+                print("Tiingo 항목:", s, sorted(codes)[:60])
+                shown = True
+            alt = build(q, stock, [], today, "Tiingo 재무제표", f"https://www.tiingo.com/{s.lower()}/fundamentals", None) if q["rev"] else None
+        except Exception as e:
+            alt = None
+            print("Tiingo 받기 실패:", s, err(e))
+        a = comp[s]
+        if a.get("ok") and alt and alt.get("ttm_rev") and a.get("asof") == alt.get("asof"):
+            gap = abs(alt["ttm_rev"] / a["ttm_rev"] - 1)
+            a["cross"] = {"with": "Tiingo", "gap": round(gap, 4)}
+            if gap > .02:
+                a["check"]["notes"].append(f"다른 출처(Tiingo)와 최근 4개 분기 매출이 {gap:.1%} 다름")
+                a["check"]["grade"] = "warn" if a["check"]["grade"] == "ok" else a["check"]["grade"]
+        elif not a.get("ok") and alt and alt.get("ok"):
+            alt["check"]["notes"].insert(0, "SEC 원문을 받지 못해 Tiingo 자료로 계산함: " + "; ".join(a["check"]["notes"])[:120])
+            alt["check"]["grade"] = "warn"
+            comp[s] = alt
+    out = {"made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "holdings": hold["asof"], "from": hold.get("from", {}), "names": hold.get("names", {}),
            "hold": {k: [s for s, _ in v] for k, v in hold["funds"].items()},
            "rules": {"stale_days": STALE, "odd_yoy": ODD, "accel": .03, "margin": .02, "capex": .3},
            "companies": comp, "funds": blend(hold["funds"], comp)}
