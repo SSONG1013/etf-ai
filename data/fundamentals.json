@@ -1,5 +1,5 @@
 {
- "made": "2026-12-24T04:55Z",
+ "made": "2026-12-24T04:57Z",
  "holdings": {
   "QQQ": "2026-12-04",
   "SPY": "2026-12-24",
@@ -94,7 +94,7 @@
   "AAPL": {
    "ok": true,
    "asof": "2026-09-26",
-   "quarters": 12,
+   "quarters": 66,
    "growth": {
     "rev_ttm": 0.1506,
     "rev_q": [
@@ -119,19 +119,20 @@
     "rnd_rev": 0.0956
    },
    "safety": {
-    "net_cash_rev": -0.0915,
-    "debt_equity": 0.7147
+    "net_cash_rev": -0.0079,
+    "debt_equity": 0.3575
    },
    "check": {
-    "grade": "warn",
-    "notes": [
-     "SEC 원문을 받지 못해 Tiingo 자료로 계산함",
-     "오늘 받지 못해 12월 24일에 계산한 값을 씀"
-    ]
+    "grade": "ok",
+    "notes": []
    },
-   "origin": "Tiingo 재무제표",
-   "src": "https://www.tiingo.com/aapl/fundamentals",
-   "filed": null,
+   "origin": "SEC 공시(Finnhub)",
+   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=AAPL",
+   "filed": {
+    "form": "10-K",
+    "date": "2026-11-03",
+    "accn": "0000320193-26-000026"
+   },
    "ttm_rev": 478834000000.0,
    "flags": [
     [
@@ -142,45 +143,42 @@
      "이익률 비슷",
      "flat"
     ]
-   ],
-   "kept": "2026-12-24"
+   ]
   },
   "AMD": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-09-26",
    "quarters": 52,
    "growth": {
-    "rev_ttm": 0.4526,
+    "rev_ttm": 0.4187,
     "rev_q": [
-     0.3473,
+     0.3411,
      0.3785,
-     0.4408,
-     0.4431
+     0.5011,
+     0.4468
     ],
-    "accel": 0.0023
+    "accel": -0.0543
    },
    "margin": {
-    "gross": 0.5628,
-    "op": 0.2097,
-    "net": 0.2309,
-    "op_prev": 0.1045
+    "gross": 0.5372,
+    "op": 0.1772,
+    "net": 0.1677,
+    "op_prev": 0.0878
    },
    "cash": {
-    "fcf_margin": 0.1285,
-    "capex_rev": 0.0376,
+    "fcf_margin": 0.1553,
+    "capex_rev": 0.0455,
     "capex_growth": 1.1531,
-    "sbc_rev": 0.0364,
-    "rnd_rev": 0.2191
+    "sbc_rev": 0.044,
+    "rnd_rev": 0.2214
    },
    "safety": {
-    "net_cash_rev": 0.0059,
+    "net_cash_rev": 0.0072,
     "debt_equity": 0.1035
    },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "0 이하인 분기 매출이 있음"
-    ]
+    "grade": "ok",
+    "notes": []
    },
    "origin": "SEC 공시(Finnhub)",
    "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=AMD",
@@ -189,11 +187,11 @@
     "date": "2026-11-04",
     "accn": "0000002488-26-000191"
    },
-   "ttm_rev": 54917000000.0,
+   "ttm_rev": 45436000000.0,
    "flags": [
     [
-     "성장 속도 비슷",
-     "flat"
+     "성장 느려짐",
+     "down"
     ],
     [
      "이익률 좋아짐",
@@ -277,23 +275,23 @@
    }
   },
   "AVGO": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-11-01",
    "quarters": 32,
    "growth": {
     "rev_ttm": 0.6675,
     "rev_q": [
      0.2947,
-     0.387,
-     0.5497,
-     -0.0542
+     0.4787,
+     0.855,
+     0.9674
     ],
-    "accel": -0.6039
+    "accel": 0.1124
    },
    "margin": {
     "gross": 0.6854,
     "op": 0.5139,
-    "net": 0.6521,
+    "net": 0.4268,
     "op_prev": 0.3989
    },
    "cash": {
@@ -308,10 +306,8 @@
     "debt_equity": 1.4707
    },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "0 이하인 분기 매출이 있음"
-    ]
+    "grade": "ok",
+    "notes": []
    },
    "origin": "SEC 공시(Finnhub)",
    "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=AVGO",
@@ -323,8 +319,8 @@
    "ttm_rev": 106531000000.0,
    "flags": [
     [
-     "성장 느려짐",
-     "down"
+     "성장 빨라짐",
+     "up"
     ],
     [
      "이익률 좋아짐",
@@ -347,65 +343,17 @@
   },
   "COST": {
    "ok": false,
-   "asof": "2026-11-22",
-   "quarters": 66,
-   "growth": {
-    "rev_ttm": 0.1114,
-    "rev_q": [
-     0.0876,
-     0.0971,
-     0.065,
-     0.1257
-    ],
-    "accel": 0.0607
-   },
-   "margin": {
-    "gross": null,
-    "op": 0.039,
-    "net": 0.0313,
-    "op_prev": 0.038
-   },
-   "cash": {
-    "fcf_margin": null,
-    "capex_rev": null,
-    "capex_growth": null,
-    "sbc_rev": null,
-    "rnd_rev": null
-   },
-   "safety": {
-    "net_cash_rev": 0.0591,
-    "debt_equity": 0.1639
-   },
    "check": {
     "grade": "fail",
     "notes": [
-     "0 이하인 분기 매출이 있음",
-     "일부 항목 없음: ocf, capex"
+     "최근 2년 중 빠진 분기가 있음"
     ]
-   },
-   "origin": "SEC 공시(Finnhub)",
-   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=COST",
-   "filed": {
-    "form": "10-Q",
-    "date": "2026-12-16",
-    "accn": "0000909832-26-000185"
-   },
-   "ttm_rev": 311614000000.0,
-   "flags": [
-    [
-     "성장 빨라짐",
-     "up"
-    ],
-    [
-     "이익률 비슷",
-     "flat"
-    ]
-   ]
+   }
   },
   "CSCO": {
    "ok": true,
    "asof": "2026-10-24",
-   "quarters": 12,
+   "quarters": 50,
    "growth": {
     "rev_ttm": 0.1605,
     "rev_q": [
@@ -430,19 +378,20 @@
     "rnd_rev": 0.1432
    },
    "safety": {
-    "net_cash_rev": -0.3289,
-    "debt_equity": 0.5774
+    "net_cash_rev": -0.1732,
+    "debt_equity": 0.3754
    },
    "check": {
-    "grade": "warn",
-    "notes": [
-     "SEC 원문을 받지 못해 Tiingo 자료로 계산함",
-     "오늘 받지 못해 12월 24일에 계산한 값을 씀"
-    ]
+    "grade": "ok",
+    "notes": []
    },
-   "origin": "Tiingo 재무제표",
-   "src": "https://www.tiingo.com/csco/fundamentals",
-   "filed": null,
+   "origin": "SEC 공시(Finnhub)",
+   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=CSCO",
+   "filed": {
+    "form": "10-Q",
+    "date": "2026-11-17",
+    "accn": "0000858877-26-000185"
+   },
    "ttm_rev": 66959000000.0,
    "flags": [
     [
@@ -457,13 +406,12 @@
      "설비 투자 크게 늘림",
      "flat"
     ]
-   ],
-   "kept": "2026-12-24"
+   ]
   },
   "GOOGL": {
    "ok": true,
    "asof": "2026-09-30",
-   "quarters": 12,
+   "quarters": 44,
    "growth": {
     "rev_ttm": 0.2221,
     "rev_q": [
@@ -475,7 +423,7 @@
     "accel": 0.0042
    },
    "margin": {
-    "gross": 0.6086,
+    "gross": null,
     "op": 0.3332,
     "net": 0.5003,
     "op_prev": 0.3219
@@ -488,19 +436,20 @@
     "rnd_rev": 0.1581
    },
    "safety": {
-    "net_cash_rev": -0.1817,
-    "debt_equity": 0.2095
+    "net_cash_rev": -0.146,
+    "debt_equity": 0.1846
    },
    "check": {
-    "grade": "warn",
-    "notes": [
-     "SEC 원문을 받지 못해 Tiingo 자료로 계산함",
-     "오늘 받지 못해 12월 24일에 계산한 값을 씀"
-    ]
+    "grade": "ok",
+    "notes": []
    },
-   "origin": "Tiingo 재무제표",
-   "src": "https://www.tiingo.com/googl/fundamentals",
-   "filed": null,
+   "origin": "SEC 공시(Finnhub)",
+   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=GOOGL",
+   "filed": {
+    "form": "10-Q",
+    "date": "2026-10-29",
+    "accn": "0001652044-26-000084"
+   },
    "ttm_rev": 471098000000.0,
    "flags": [
     [
@@ -515,8 +464,7 @@
      "설비 투자 크게 늘림",
      "flat"
     ]
-   ],
-   "kept": "2026-12-24"
+   ]
   },
   "JPM": {
    "ok": true,
@@ -574,40 +522,39 @@
    "kept": "2026-12-24"
   },
   "LLY": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-09-30",
-   "quarters": 53,
+   "quarters": 52,
    "growth": {
-    "rev_ttm": 0.5087,
+    "rev_ttm": 0.4551,
     "rev_q": [
-     0.4192,
+     0.4256,
      0.5555,
-     0.5122,
-     0.4638
+     0.4767,
+     0.3861
     ],
-    "accel": -0.0484
+    "accel": -0.0906
    },
    "margin": {
     "gross": null,
     "op": null,
-    "net": 0.4579,
+    "net": 0.319,
     "op_prev": null
    },
    "cash": {
     "fcf_margin": null,
     "capex_rev": null,
     "capex_growth": null,
-    "sbc_rev": 0.0065,
-    "rnd_rev": 0.1612
+    "sbc_rev": 0.0081,
+    "rnd_rev": 0.1779
    },
    "safety": {
-    "net_cash_rev": -0.3898,
+    "net_cash_rev": -0.4869,
     "debt_equity": 1.1667
    },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "0 이하인 분기 매출이 있음",
      "일부 항목 없음: op, capex"
     ]
    },
@@ -618,7 +565,7 @@
     "date": "2026-10-29",
     "accn": "0000059478-26-000108"
    },
-   "ttm_rev": 108019300000.0,
+   "ttm_rev": 86462000000.0,
    "flags": [
     [
      "성장 느려짐",
@@ -627,41 +574,39 @@
    ]
   },
   "META": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-09-30",
    "quarters": 55,
    "growth": {
-    "rev_ttm": 0.3495,
+    "rev_ttm": 0.2752,
     "rev_q": [
-     0.1361,
+     0.2378,
      0.3308,
-     0.3037,
-     0.2881
+     0.2796,
+     0.2607
     ],
-    "accel": -0.0156
+    "accel": -0.0189
    },
    "margin": {
     "gross": null,
-    "op": 0.3123,
-    "net": 0.5113,
-    "op_prev": 0.453
+    "op": 0.3286,
+    "net": 0.3115,
+    "op_prev": 0.4323
    },
    "cash": {
-    "fcf_margin": 0.1013,
-    "capex_rev": 0.3692,
+    "fcf_margin": 0.1186,
+    "capex_rev": 0.4323,
     "capex_growth": 0.6648,
-    "sbc_rev": 0.0952,
-    "rnd_rev": 0.3406
+    "sbc_rev": 0.1115,
+    "rnd_rev": 0.3168
    },
    "safety": {
-    "net_cash_rev": -0.2464,
+    "net_cash_rev": -0.2885,
     "debt_equity": 0.2971
    },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "0 이하인 분기 매출이 있음"
-    ]
+    "grade": "ok",
+    "notes": []
    },
    "origin": "SEC 공시(Finnhub)",
    "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=META",
@@ -670,7 +615,7 @@
     "date": "2026-10-22",
     "accn": "0001628280-26-066773"
    },
-   "ttm_rev": 282883000000.0,
+   "ttm_rev": 241605000000.0,
    "flags": [
     [
      "성장 속도 비슷",
@@ -689,7 +634,7 @@
   "MSFT": {
    "ok": true,
    "asof": "2026-09-30",
-   "quarters": 12,
+   "quarters": 61,
    "growth": {
     "rev_ttm": 0.1791,
     "rev_q": [
@@ -714,19 +659,20 @@
     "rnd_rev": 0.1052
    },
    "safety": {
-    "net_cash_rev": -0.1066,
-    "debt_equity": 0.1216
+    "net_cash_rev": -0.0312,
+    "debt_equity": 0.0661
    },
    "check": {
-    "grade": "warn",
-    "notes": [
-     "SEC 원문을 받지 못해 Tiingo 자료로 계산함",
-     "오늘 받지 못해 12월 24일에 계산한 값을 씀"
-    ]
+    "grade": "ok",
+    "notes": []
    },
-   "origin": "Tiingo 재무제표",
-   "src": "https://www.tiingo.com/msft/fundamentals",
-   "filed": null,
+   "origin": "SEC 공시(Finnhub)",
+   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=MSFT",
+   "filed": {
+    "form": "10-Q",
+    "date": "2026-10-28",
+    "accn": "0001193125-26-436133"
+   },
    "ttm_rev": 346445000000.0,
    "flags": [
     [
@@ -741,27 +687,26 @@
      "설비 투자 크게 늘림",
      "flat"
     ]
-   ],
-   "kept": "2026-12-24"
+   ]
   },
   "MU": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-12-03",
    "quarters": 62,
    "growth": {
     "rev_ttm": 3.3287,
     "rev_q": [
-     1.2374,
-     2.0295,
-     -1.2178,
+     1.9629,
+     3.4572,
+     3.7927,
      3.6627
     ],
-    "accel": 4.8805
+    "accel": -0.13
    },
    "margin": {
     "gross": 0.8464,
     "op": 0.7969,
-    "net": 0.8255,
+    "net": 0.6931,
     "op_prev": 0.3245
    },
    "cash": {
@@ -776,11 +721,8 @@
     "debt_equity": 0.0177
    },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "분기 매출 변화가 아주 커서 원문 확인이 필요함(인수·합병이나 회계 변경일 수 있음)",
-     "0 이하인 분기 매출이 있음"
-    ]
+    "grade": "ok",
+    "notes": []
    },
    "origin": "SEC 공시(Finnhub)",
    "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=MU",
@@ -792,8 +734,8 @@
    "ttm_rev": 183158000000.0,
    "flags": [
     [
-     "성장 빨라짐",
-     "up"
+     "성장 느려짐",
+     "down"
     ],
     [
      "이익률 좋아짐",
@@ -806,41 +748,39 @@
    ]
   },
   "NFLX": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-09-30",
-   "quarters": 66,
+   "quarters": 67,
    "growth": {
-    "rev_ttm": 0.1563,
+    "rev_ttm": 0.1465,
     "rev_q": [
-     0.1141,
+     0.1761,
      0.1619,
-     0.1474,
-     0.1374
+     0.1337,
+     0.1185
     ],
-    "accel": -0.01
+    "accel": -0.0152
    },
    "margin": {
-    "gross": 0.0167,
-    "op": 0.3149,
-    "net": 0.526,
-    "op_prev": 0.3227
+    "gross": 0.0208,
+    "op": 0.313,
+    "net": 0.2969,
+    "op_prev": 0.2914
    },
    "cash": {
-    "fcf_margin": 0.2082,
-    "capex_rev": 0.0171,
+    "fcf_margin": 0.2287,
+    "capex_rev": 0.0188,
     "capex_growth": 0.5354,
-    "sbc_rev": 0.0099,
-    "rnd_rev": 0.0796
+    "sbc_rev": 0.0108,
+    "rnd_rev": 0.0782
    },
    "safety": {
-    "net_cash_rev": -0.0817,
+    "net_cash_rev": -0.0897,
     "debt_equity": 0.4322
    },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "0 이하인 분기 매출이 있음"
-    ]
+    "grade": "ok",
+    "notes": []
    },
    "origin": "SEC 공시(Finnhub)",
    "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=NFLX",
@@ -849,15 +789,15 @@
     "date": "2026-10-21",
     "accn": "0001065280-26-000291"
    },
-   "ttm_rev": 54629317000.0,
+   "ttm_rev": 49734633000.0,
    "flags": [
     [
      "성장 속도 비슷",
      "flat"
     ],
     [
-     "이익률 비슷",
-     "flat"
+     "이익률 좋아짐",
+     "up"
     ],
     [
      "설비 투자 크게 늘림",
@@ -868,7 +808,7 @@
   "NVDA": {
    "ok": true,
    "asof": "2026-10-25",
-   "quarters": 12,
+   "quarters": 52,
    "growth": {
     "rev_ttm": 0.9333,
     "rev_q": [
@@ -882,7 +822,7 @@
    "margin": {
     "gross": 0.7492,
     "op": 0.6608,
-    "net": 0.6253,
+    "net": 0.6254,
     "op_prev": 0.5884
    },
    "cash": {
@@ -893,20 +833,21 @@
     "rnd_rev": 0.0728
    },
    "safety": {
-    "net_cash_rev": -0.025,
-    "debt_equity": 0.1431
+    "net_cash_rev": 0.0612,
+    "debt_equity": 0.0261
    },
    "check": {
-    "grade": "warn",
-    "notes": [
-     "SEC 원문을 받지 못해 Tiingo 자료로 계산함",
-     "오늘 받지 못해 12월 24일에 계산한 값을 씀"
-    ]
+    "grade": "ok",
+    "notes": []
    },
-   "origin": "Tiingo 재무제표",
-   "src": "https://www.tiingo.com/nvda/fundamentals",
-   "filed": null,
-   "ttm_rev": 361807000000.0,
+   "origin": "SEC 공시(Finnhub)",
+   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=NVDA",
+   "filed": {
+    "form": "10-Q",
+    "date": "2026-12-09",
+    "accn": "0001045810-26-000101"
+   },
+   "ttm_rev": 361808000000.0,
    "flags": [
     [
      "성장 속도 비슷",
@@ -920,54 +861,104 @@
      "설비 투자 크게 늘림",
      "flat"
     ]
-   ],
-   "kept": "2026-12-24"
+   ]
   },
   "ORCL": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-11-30",
+   "quarters": 49,
+   "growth": {
+    "rev_ttm": 0.2752,
+    "rev_q": [
+     0.2166,
+     0.2063,
+     0.2961,
+     0.3757
+    ],
+    "accel": 0.0796
+   },
+   "margin": {
+    "gross": null,
+    "op": 0.331,
+    "net": 0.228,
+    "op_prev": 0.3028
+   },
+   "cash": {
+    "fcf_margin": -0.5548,
+    "capex_rev": 1.2139,
+    "capex_growth": 1.6623,
+    "sbc_rev": 0.0617,
+    "rnd_rev": 0.1304
+   },
+   "safety": {
+    "net_cash_rev": 0.4355,
+    "debt_equity": null
+   },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "최근 2년 중 빠진 분기가 있음"
+    "grade": "ok",
+    "notes": []
+   },
+   "origin": "SEC 공시(Finnhub)",
+   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=ORCL",
+   "filed": {
+    "form": "10-Q",
+    "date": "2026-12-15",
+    "accn": "0001193125-26-497485"
+   },
+   "ttm_rev": 77808000000.0,
+   "flags": [
+    [
+     "성장 빨라짐",
+     "up"
+    ],
+    [
+     "이익률 좋아짐",
+     "up"
+    ],
+    [
+     "설비 투자 크게 늘림",
+     "flat"
+    ],
+    [
+     "번 돈보다 쓴 돈이 많음",
+     "down"
     ]
-   }
+   ]
   },
   "PLTR": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-09-30",
    "quarters": 24,
    "growth": {
-    "rev_ttm": 1.0585,
+    "rev_ttm": 0.8706,
     "rev_q": [
-     0.2192,
+     0.7,
      0.8471,
-     0.8903,
-     0.9166
+     0.9283,
+     0.9587
     ],
-    "accel": 0.0263
+    "accel": 0.0304
    },
    "margin": {
-    "gross": 0.8661,
-    "op": 0.5274,
-    "net": 0.6653,
-    "op_prev": 0.255
+    "gross": 0.8474,
+    "op": 0.4564,
+    "net": 0.5034,
+    "op_prev": 0.2181
    },
    "cash": {
-    "fcf_margin": 0.4172,
-    "capex_rev": 0.0044,
+    "fcf_margin": 0.5562,
+    "capex_rev": 0.0059,
     "capex_growth": 0.8233,
-    "sbc_rev": 0.1011,
-    "rnd_rev": 0.085
+    "sbc_rev": 0.1348,
+    "rnd_rev": 0.0983
    },
    "safety": {
-    "net_cash_rev": 0.3725,
+    "net_cash_rev": 0.4966,
     "debt_equity": 0.0
    },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "0 이하인 분기 매출이 있음"
-    ]
+    "grade": "ok",
+    "notes": []
    },
    "origin": "SEC 공시(Finnhub)",
    "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=PLTR",
@@ -976,11 +967,11 @@
     "date": "2026-11-03",
     "accn": "0001321655-26-000048"
    },
-   "ttm_rev": 9717483000,
+   "ttm_rev": 7288260000,
    "flags": [
     [
-     "성장 속도 비슷",
-     "flat"
+     "성장 빨라짐",
+     "up"
     ],
     [
      "이익률 좋아짐",
@@ -997,46 +988,44 @@
    "check": {
     "grade": "fail",
     "notes": [
-     "분기 매출이 2개뿐이라 1년 전과 견줄 수 없음(새로 상장한 회사일 수 있음)"
+     "분기 매출이 1개뿐이라 1년 전과 견줄 수 없음(새로 상장한 회사일 수 있음)"
     ]
    }
   },
   "TSLA": {
-   "ok": false,
+   "ok": true,
    "asof": "2026-09-30",
-   "quarters": 58,
+   "quarters": 59,
    "growth": {
-    "rev_ttm": 0.3012,
+    "rev_ttm": 0.083,
     "rev_q": [
-     -0.1446,
+     -0.0314,
      0.1578,
-     0.2102,
-     0.125
+     0.2552,
+     -0.0017
     ],
-    "accel": -0.0852
+    "accel": -0.2569
    },
    "margin": {
-    "gross": 0.2078,
-    "op": 0.0349,
-    "net": 0.0454,
-    "op_prev": 0.026
+    "gross": 0.1929,
+    "op": 0.0335,
+    "net": 0.0311,
+    "op_prev": 0.0474
    },
    "cash": {
-    "fcf_margin": 0.0286,
-    "capex_rev": 0.1335,
+    "fcf_margin": 0.0319,
+    "capex_rev": 0.1488,
     "capex_growth": 0.7278,
-    "sbc_rev": 0.0373,
-    "rnd_rev": 0.0929
+    "sbc_rev": 0.0415,
+    "rnd_rev": 0.0856
    },
    "safety": {
-    "net_cash_rev": 0.1415,
+    "net_cash_rev": 0.1577,
     "debt_equity": 0.017
    },
    "check": {
-    "grade": "fail",
-    "notes": [
-     "0 이하인 분기 매출이 있음"
-    ]
+    "grade": "ok",
+    "notes": []
    },
    "origin": "SEC 공시(Finnhub)",
    "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=TSLA",
@@ -1045,7 +1034,7 @@
     "date": "2026-10-22",
     "accn": "0001628280-26-066775"
    },
-   "ttm_rev": 115414000000.0,
+   "ttm_rev": 103570000000.0,
    "flags": [
     [
      "성장 느려짐",
@@ -1064,45 +1053,46 @@
   "WMT": {
    "ok": true,
    "asof": "2026-10-31",
-   "quarters": 12,
+   "quarters": 59,
    "growth": {
-    "rev_ttm": 0.0599,
+    "rev_ttm": 0.0591,
     "rev_q": [
-     0.056,
-     0.0733,
-     0.0594,
-     0.052
+     0.0564,
+     0.0714,
+     0.0589,
+     0.0506
     ],
-    "accel": -0.0074
+    "accel": -0.0083
    },
    "margin": {
-    "gross": 0.2532,
-    "op": 0.0448,
-    "net": 0.028,
-    "op_prev": 0.0412
+    "gross": null,
+    "op": 0.0452,
+    "net": 0.0283,
+    "op_prev": 0.0416
    },
    "cash": {
-    "fcf_margin": 0.0176,
-    "capex_rev": 0.0408,
-    "capex_growth": 0.1903,
-    "sbc_rev": 0.0,
-    "rnd_rev": 0.0
+    "fcf_margin": 0.0175,
+    "capex_rev": 0.0415,
+    "capex_growth": 0.1914,
+    "sbc_rev": null,
+    "rnd_rev": null
    },
    "safety": {
-    "net_cash_rev": -0.0909,
-    "debt_equity": 0.8097
+    "net_cash_rev": -0.0387,
+    "debt_equity": 0.4187
    },
    "check": {
-    "grade": "warn",
-    "notes": [
-     "SEC 원문을 받지 못해 Tiingo 자료로 계산함",
-     "오늘 받지 못해 12월 24일에 계산한 값을 씀"
-    ]
+    "grade": "ok",
+    "notes": []
    },
-   "origin": "Tiingo 재무제표",
-   "src": "https://www.tiingo.com/wmt/fundamentals",
-   "filed": null,
-   "ttm_rev": 745179000000.0,
+   "origin": "SEC 공시(Finnhub)",
+   "src": "https://finnhub.io/api/v1/stock/financials-reported?symbol=WMT",
+   "filed": {
+    "form": "10-Q",
+    "date": "2026-11-30",
+    "accn": "0000104169-26-000174"
+   },
+   "ttm_rev": 737454000000.0,
    "flags": [
     [
      "성장 속도 비슷",
@@ -1112,66 +1102,53 @@
      "이익률 비슷",
      "flat"
     ]
-   ],
-   "kept": "2026-12-24"
+   ]
   }
  },
  "funds": {
   "QQQ": {
    "listed": 0.5511,
-   "covered": 0.3327,
-   "n": 6,
+   "covered": 0.5011,
+   "n": 11,
    "of": 13,
    "warn": [
-    "AAPL",
-    "NVDA",
-    "MSFT",
-    "GOOGL",
-    "AMZN",
-    "WMT"
+    "AMZN"
    ],
-   "rev_growth": 0.2947,
-   "op_margin": 0.3587,
-   "op_margin_prev": 0.3369,
-   "fcf_margin": 0.1755,
-   "capex_growth": 0.5262
+   "rev_growth": 0.5406,
+   "op_margin": 0.3621,
+   "op_margin_prev": 0.3066,
+   "fcf_margin": 0.1976,
+   "capex_growth": 0.7243
   },
   "SPY": {
    "listed": 0.4216,
-   "covered": 0.2888,
-   "n": 6,
+   "covered": 0.4045,
+   "n": 12,
    "of": 13,
    "warn": [
-    "AAPL",
-    "MSFT",
-    "NVDA",
-    "GOOGL",
     "AMZN",
+    "LLY",
     "JPM"
    ],
-   "rev_growth": 0.3075,
-   "op_margin": 0.3935,
-   "op_margin_prev": 0.3709,
-   "fcf_margin": 0.1911,
-   "capex_growth": 0.5581
+   "rev_growth": 0.4352,
+   "op_margin": 0.3896,
+   "op_margin_prev": 0.3518,
+   "fcf_margin": 0.2072,
+   "capex_growth": 0.7388
   },
   "AIQ": {
    "listed": 0.4414,
-   "covered": 0.1585,
-   "n": 5,
+   "covered": 0.3614,
+   "n": 11,
    "of": 13,
    "warn": [
-    "MSFT",
-    "AMZN",
-    "CSCO",
-    "AAPL",
-    "GOOGL"
+    "AMZN"
    ],
-   "rev_growth": 0.1714,
-   "op_margin": 0.3051,
-   "op_margin_prev": 0.2862,
-   "fcf_margin": 0.1316,
-   "capex_growth": 0.6241
+   "rev_growth": 0.3128,
+   "op_margin": 0.3205,
+   "op_margin_prev": 0.2785,
+   "fcf_margin": 0.155,
+   "capex_growth": 0.8623
   }
  },
  "tiingo_skip": {}
