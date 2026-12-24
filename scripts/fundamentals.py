@@ -40,11 +40,16 @@ STOCK = {
     "equity": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
 }
 FORMS = ("10-Q", "10-K", "10-Q/A", "10-K/A")
+QMIN, QMAX = 75, 120  # 한 분기의 길이(일). 12주(84일)부터 16주(112일) 분기까지
 STALE = 135  # 마지막 분기가 이만큼(일) 지났으면 '오래됨'
 ODD = (-.8, 5.0)  # 1년 전 대비 분기 매출 변화가 이 밖이면 '이상치 확인'
 # SEC 목록의 표기가 다른 종목
 ALIAS = {"BRK.B": "BRK-B"}
 # 은행·보험은 예금과 보험료가 현금흐름에 섞여 '남는 현금'과 설비 투자 비율이 뜻이 없다
+# 금융회사는 매출을 '이자비용을 뺀 순수익'으로, 영업이익 대신 세전 이익으로 적는다
+FIN_TAGS = {"rev": ["RevenuesNetOfInterestExpense", "Revenues", "RevenuesNetOfInterestExpenseAndProvisionForCreditLosses"],
+            "op": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                   "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"]}
 FINANCE = {"JPM", "BRK.B", "BAC", "WFC", "GS", "MS", "C", "SCHW", "BLK", "AXP", "PGR", "CB"}
 
 
@@ -90,10 +95,10 @@ def quarters(facts, names):
     if not best:
         return [], notes
     span = {k: days(*k) for k in best}
-    q = {k[1]: (best[k]["val"], k[0]) for k in best if 80 <= span[k] <= 100}
+    q = {k[1]: (best[k]["val"], k[0]) for k in best if QMIN <= span[k] <= QMAX}
     made = set()
     for k in sorted(best, key=lambda k: span[k]):
-        if span[k] < 170:
+        if span[k] < 150:
             continue
         if k[1] in q:  # 이미 3개월 값이 있으면 누적 값과 맞는지 대조한다
             three = [(e, v) for e, (v, s) in q.items() if s >= k[0] and e <= k[1]]
@@ -103,7 +108,7 @@ def quarters(facts, names):
                 if best[k]["val"] and abs(tot / best[k]["val"] - 1) > .01:
                     notes.append(f"{k[1]} 누적 값과 분기 합이 1% 넘게 다름")
             continue
-        prev = [p for p in best if p[0] == k[0] and p[1] < k[1] and 80 <= span[k] - span[p] <= 101]
+        prev = [p for p in best if p[0] == k[0] and p[1] < k[1] and QMIN <= span[k] - span[p] <= QMAX]
         if prev:
             p = max(prev, key=lambda x: x[1])
             q[k[1]] = (best[k]["val"] - best[p]["val"], p[1])
@@ -161,11 +166,11 @@ def latest_filing(facts):
     return best
 
 
-def analyze(facts, cik, today, origin="SEC 공시", src=None):
+def analyze(facts, cik, today, origin="SEC 공시", src=None, fin=False):
     """SEC 형식 자료로 분석(SEC에서 직접 받았거나 Finnhub가 옮긴 공시)"""
     q, notes = {}, []
     for k, v in TAGS.items():
-        q[k], n = quarters(facts, v)
+        q[k], n = quarters(facts, FIN_TAGS.get(k, v) if fin else v)
         if k == "rev":
             notes += n
     stock = {k: point(facts, v)[1] for k, v in STOCK.items()}
@@ -336,7 +341,10 @@ def fin_fix(s, comp):
     if s in FINANCE and a.get("ok") and not a.get("kept"):
         a["cash"] = {k: None for k in a["cash"]}
         a["flags"] = [f for f in a["flags"] if f[0] not in ("번 돈보다 쓴 돈이 많음", "설비 투자 크게 늘림")]
-        a["check"]["notes"].append("금융회사라 남는 현금과 설비 투자 비율은 계산하지 않음")
+        notes = [n for n in a["check"]["notes"] if not (n.startswith("일부 항목 없음") and set(n.split(": ")[1].split(", ")) <= {"ocf", "capex"})]
+        a["check"]["notes"] = notes + ["금융회사라 영업이익률 대신 세전 이익률을 쓰고, 남는 현금과 설비 투자 비율은 계산하지 않음"]
+        if not notes and a["check"]["grade"] == "warn":
+            a["check"]["grade"] = "ok"
 
 
 def blend(funds, comp):
@@ -389,7 +397,7 @@ def main():
             elif "us-gaap" not in facts:
                 comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["미국 회계 기준(US GAAP) 자료가 없음. 외국 회사는 20-F로 다르게 보고함"]}}
             else:
-                comp[s] = analyze(facts, c, today)
+                comp[s] = analyze(facts, c, today, fin=s in FINANCE)
                 comp[s]["entity"] = who
           except Exception as e:  # 한 회사가 실패해도 나머지는 계속
             print("SEC 받기 실패:", s, err(e))
@@ -401,7 +409,9 @@ def main():
             try:
                 facts, _ = finnhub(s, fh)
                 if facts and facts["us-gaap"]:
-                    a = analyze(facts, c, today, "SEC 공시(Finnhub)", f"https://finnhub.io/api/v1/stock/financials-reported?symbol={s}")
+                    a = analyze(facts, c, today, "SEC 공시(Finnhub)", f"https://finnhub.io/api/v1/stock/financials-reported?symbol={s}", s in FINANCE)
+                    if not a.get("ok"):
+                        print("Finnhub 검사 실패:", s, a["check"]["notes"])
                     if a.get("ok") or not comp[s].get("ok"):
                         comp[s] = a
                     if fh_show:
