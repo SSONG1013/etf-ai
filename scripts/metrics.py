@@ -89,6 +89,24 @@ def real(bars):
     return {"price": round(p[-1], 2), "was": {k: round(p[-1 - n], 2) for k, n in (("d1", 1), ("m1", 21), ("m6", 126), ("y1", 252)) if len(p) > n}, "peak": [bars[top][0], round(p[top], 2)]}
 
 
+def dca(c, days=None):
+    """매달(21거래일마다) 같은 금액을 N개월 모았다면, 마지막 날 평가액이 넣은 돈보다 몇 % 많았는지(과거 모든 시작 달).
+    ep는 겹치지 않는 사례 수. 10번보다 적으면 근거로 쓰지 않는다(GUIDE 원칙 6)."""
+    out = {}
+    for n in (6, 12, 24, 36):
+        r = []
+        for i in range(0, len(c) - 21 * n, 21):
+            units = sum(1 / c[i + 21 * k] for k in range(n))
+            r.append(units * c[i + 21 * n] / n - 1)
+        if not r:
+            continue
+        r.sort()
+        q = lambda p: r[min(len(r) - 1, int(p * len(r)))]
+        out[str(n)] = {"n": len(r), "ep": len(r) // n, "loss": sum(x < 0 for x in r) / len(r), "p10": q(.1), "p50": q(.5), "p90": q(.9),
+                       "worst": r[0], "best": r[-1], "since": days[0] if days else None}
+    return out
+
+
 def fund(sym, bars, look):
     a, c = ta.analyse(bars), [b[4] for b in bars]
     last, ret = c[-1], lambda n: c[-1] / c[-1 - n] - 1 if len(c) > n else None
@@ -101,7 +119,7 @@ def fund(sym, bars, look):
             "slope200": m200[-1] / m200[-22] - 1, "peak": last / max(c) - 1, "low52": last / min(c[-252:]) - 1,
             "real": real(bars), "shape": shape(bars, m200), "power": ta.power(c), "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
-            "past": a["past"], "signals": signals.build(bars), "aid": aid.build(bars), "splits": splits(c),
+            "past": a["past"], "signals": signals.build(bars), "aid": aid.build(bars), "splits": splits(c), "dca": dca(c, [b[0] for b in bars]),
             "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True)}
 
 
