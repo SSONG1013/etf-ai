@@ -7,8 +7,11 @@
 - 신뢰도 검사(회사마다 check): 누적 값 대조, 자료 신선도, 이상치, 분기 수. 결과에 맞춰 기준을 바꾸지 않는다.
 사용: SEC_UA="이름 연락처" python3 scripts/fundamentals.py
 """
+import gzip
 import json
 import os
+import re
+import zlib
 import time
 import urllib.request
 from datetime import date, datetime, timezone
@@ -46,9 +49,18 @@ FINANCE = {"JPM", "BRK.B", "BAC", "WFC", "GS", "MS", "C", "SCHW", "BLK", "AXP", 
 
 
 def get(url, headers=None):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "identity", **(headers or {})})
+    sec = "sec.gov" in url  # SEC는 압축 요청과 연락처가 든 User-Agent를 기대한다
+    h = {"User-Agent": UA, "Accept-Encoding": "gzip, deflate" if sec else "identity", **(headers or {})}
+    if sec:
+        h["Host"] = url.split("/")[2]
+    req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read())
+        b = r.read()
+        if r.headers.get("Content-Encoding") == "gzip":
+            b = gzip.decompress(b)
+        elif r.headers.get("Content-Encoding") == "deflate":
+            b = zlib.decompress(b)
+        return json.loads(b)
 
 
 def days(a, b):
@@ -124,7 +136,12 @@ def err(e):
     """실패 까닭을 짧게. HTTP 오류면 응답 앞부분도 남긴다"""
     body = ""
     try:
-        body = e.read()[:160].decode("utf-8", "replace").replace("\n", " ")
+        raw = e.read()
+        if e.headers.get("Content-Encoding") == "gzip":
+            raw = gzip.decompress(raw)
+        txt = raw.decode("utf-8", "replace")
+        m = re.search(r"<title>(.*?)</title>", txt, re.S | re.I)
+        body = (m.group(1).strip() if m else txt[:160]).replace("\n", " ")
     except Exception:
         pass
     return (repr(e) + (" " + body if body else ""))[:220]
