@@ -318,7 +318,7 @@ function fin() {
       el('dl', {}, c.ok ? [t('dt', '최근 4개 분기의 1년 전 대비 매출'), t('dd', c.growth.rev_q.map(v => pc(v, 0)).join(' → ')), t('dt', '설비 투자 / 매출'), t('dd', pp(c.cash.capex_rev)), t('dt', '연구개발비 / 매출'), t('dd', pp(c.cash.rnd_rev))] : null,
         t('dt', '자료 검사'), t('dd', c.check.notes.length ? c.check.notes.join(' / ') : '누적 값 대조, 신선도, 이상치 검사를 모두 통과했습니다.'), c.cross ? [t('dt', '다른 출처와 대조'), t('dd', `${c.cross.with}와 최근 4개 분기 매출 차이 ${(c.cross.gap * 100).toFixed(1)}%`)] : null,
         c.src ? [t('dt', '원문'), el('dd', {}, el('a', {href: c.src, target: '_blank', rel: 'noopener noreferrer'}, `${c.origin || 'SEC 공시'}${c.filed ? ` (${c.filed.form}, ${md(c.filed.date)} 접수)` : ''}에서 보기`))] : null))),
-      t('p', `회사가 SEC에 낸 10-Q·10-K 숫자로 ${kst(F.made)}에 계산했습니다. SEC 원문을 받지 못한 회사는 Tiingo 재무제표로 계산하고 "확인 필요"로 표시합니다. 외국 회사와 새로 상장한 회사는 1년 전과 견줄 자료가 없어 평균에서 뺐습니다. 보유 비중은 ${F.from?.[base] ? F.from[base] + ' 공개 자료, ' : ''}${md(F.holdings[base])} 기준입니다.`, 'mut'))];
+      t('p', `회사가 SEC에 낸 10-Q·10-K 숫자로 ${kst(F.made)}에 계산했습니다. SEC에서 직접 받지 못하면 Finnhub가 옮긴 같은 공시 숫자를 쓰고, 그것도 없으면 Tiingo 재무제표로 계산해 "확인 필요"로 표시합니다. 외국 회사와 새로 상장한 회사는 1년 전과 견줄 자료가 없어 평균에서 뺐습니다. 보유 비중은 ${F.from?.[base] ? F.from[base] + ' 공개 자료, ' : ''}${md(F.holdings[base])} 기준입니다.`, 'mut'))];
 }
 const PAGE = {now, look, chart, fin, inv, news};
 function pick(s) { sym = s; mem.set('sym', s); draw(); }
