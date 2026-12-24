@@ -41,6 +41,8 @@ STALE = 135  # 마지막 분기가 이만큼(일) 지났으면 '오래됨'
 ODD = (-.8, 5.0)  # 1년 전 대비 분기 매출 변화가 이 밖이면 '이상치 확인'
 # SEC 목록의 표기가 다른 종목
 ALIAS = {"BRK.B": "BRK-B"}
+# 은행·보험은 예금과 보험료가 현금흐름에 섞여 '남는 현금'과 설비 투자 비율이 뜻이 없다
+FINANCE = {"JPM", "BRK.B", "BAC", "WFC", "GS", "MS", "C", "SCHW", "BLK", "AXP", "PGR", "CB"}
 
 
 def get(url, headers=None):
@@ -245,6 +247,14 @@ def flags(a):
     return f
 
 
+def fin_fix(s, comp):
+    a = comp.get(s, {})
+    if s in FINANCE and a.get("ok"):
+        a["cash"] = {k: None for k in a["cash"]}
+        a["flags"] = [f for f in a["flags"] if f[0] not in ("번 돈보다 쓴 돈이 많음", "설비 투자 크게 늘림")]
+        a["check"]["notes"].append("금융회사라 남는 현금과 설비 투자 비율은 계산하지 않음")
+
+
 def blend(funds, comp):
     """ETF별로 검사를 통과한 종목만 비중으로 평균 낸다. covered는 평균에 들어간 비중의 합"""
     out = {}
@@ -295,6 +305,7 @@ def main():
             comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["SEC 받기 실패: " + err(e)]}}
           time.sleep(.2)  # SEC 요청 한도(초당 10번) 아래로
         if not token:
+            fin_fix(s, comp)
             continue
         try:  # 두 번째 출처: SEC를 못 받았으면 대신 쓰고, 받았으면 최근 4개 분기 매출을 대조한다
             q, stock, codes = tiingo(s, token)
@@ -316,6 +327,7 @@ def main():
             alt["check"]["notes"].insert(0, "SEC 원문을 받지 못해 Tiingo 자료로 계산함: " + "; ".join(a["check"]["notes"])[:120])
             alt["check"]["grade"] = "warn"
             comp[s] = alt
+        fin_fix(s, comp)
     out = {"made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "holdings": hold["asof"], "from": hold.get("from", {}), "names": hold.get("names", {}),
            "hold": {k: [s for s, _ in v] for k, v in hold["funds"].items()},
            "rules": {"stale_days": STALE, "odd_yoy": ODD, "accel": .03, "margin": .02, "capex": .3},
