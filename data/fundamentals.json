@@ -1,5 +1,5 @@
 {
- "made": "2026-12-24T04:06Z",
+ "made": "2026-12-24T04:08Z",
  "holdings": {
   "QQQ": "2026-12-04",
   "SPY": "2026-12-24",
@@ -381,11 +381,11 @@
     "op_prev": 0.4737
    },
    "cash": {
-    "fcf_margin": -0.4143,
-    "capex_rev": 0.0,
+    "fcf_margin": null,
+    "capex_rev": null,
     "capex_growth": null,
-    "sbc_rev": 0.0,
-    "rnd_rev": 0.0
+    "sbc_rev": null,
+    "rnd_rev": null
    },
    "safety": {
     "net_cash_rev": -4.4726,
@@ -394,7 +394,8 @@
    "check": {
     "grade": "warn",
     "notes": [
-     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or",
+     "금융회사라 남는 현금과 설비 투자 비율은 계산하지 않음"
     ]
    },
    "origin": "Tiingo 재무제표",
@@ -409,10 +410,6 @@
     [
      "이익률 비슷",
      "flat"
-    ],
-    [
-     "번 돈보다 쓴 돈이 많음",
-     "down"
     ]
    ]
   },
@@ -689,7 +686,7 @@
    "rev_growth": 0.3075,
    "op_margin": 0.3935,
    "op_margin_prev": 0.3709,
-   "fcf_margin": 0.1639,
+   "fcf_margin": 0.1911,
    "capex_growth": 0.5581
   },
   "AIQ": {
