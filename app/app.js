@@ -79,6 +79,7 @@ function move(s) {
 function now() {
   const {L} = D, d = L.dawn, f = L.funds[sym], x = f.outlook.h['126'];
   return [sec('now', t('h2', d ? `${title(d)} ${kst(d.made)}` : `마감 분석 ${L.date}`), t('p', L.market.summary)),
+    f.long ? sec('', el('button', {className: 'row to', onclick: () => { tab = 'look'; draw(); scrollTo(0, 0); }}, t('span', `${sym} 6개월 이상 종합 추세`), t('b', LEAN[f.long.lean])), t('p', f.long.view, 'mut')) : null,
     sec('', t('h2', '한눈에 보기'), el('table', {}, el('tr', {}, ['종목', move(sym).name, '6개월', '2년', '투자 환경'].map(h => t('th', h))),
       ORDER.map(s => { const g = L.funds[s], m = move(s).v; return el('tr', {}, el('td', {}, el('button', {onclick: () => pick(s)}, s)), t('td', pc(m, 2), dir(m)), ...['126', '504'].map(h => { const x = g.outlook.h[h], b = band(x); return el('td', {}, x.up + '%', b && t('small', `${b[0]}~${b[1]}`, 'bd2')); }), t('td', ENV[g.invest.env])); })),
       t('p', `6개월과 2년 뒤 지금보다 오를 확률입니다. 길게 모으는 분을 위해 6개월 이상을 먼저 보여 줍니다. 작은 숫자는 불확실한 범위입니다. 50%대는 동전 던지기와 비슷합니다.${` 움직임은 ${move(sym).when} 기준입니다.`}`, 'mut')),
@@ -103,9 +104,17 @@ function calibBox() {
     el('table', {className: 'sig'}, el('tr', {}, ['예측한 확률', '실제로 오름', '판정'].map(h => t('th', h))), rows.map(x => { const j = judge(x); return el('tr', {}, el('td', {}, name[x[0]], t('small', `평균 ${pct0(x[3])}, ${x[1]}번`)), t('td', pct0(x[4])), t('td', j[0], j[1])); })),
     el('details', {}, t('summary', '어떻게 읽나요?'), calc(`${k}로 석 달마다 한 번씩 예측해 모두 ${sm}번 시험했습니다.`, '예측한 확률이 비슷한 것끼리 묶습니다.', '그 묶음에서 실제로 오른 비율을 셉니다.', '두 값의 차이가 우연으로 생길 만한 크기면 비슷하다고 봅니다.'), t('p', `긴 기간의 예측은 서로 겹칩니다. 겹치지 않는 사례가 10번보다 적으면 '사례 적음'으로 표시합니다. 시험한 때에는 오른 해가 많았으므로, '더 자주 오름'이 앞으로도 그렇다는 뜻은 아닙니다. 뉴스로 조정하기 전의 확률을 시험한 것입니다.`, 'mut')));
 }
+/* 6개월 이상 종합 추세: 실적·뉴스·금리 물가·가격 흐름의 방향과 AI의 종합 판단. 확률을 바꾸지 않는다 */
+const SIGN = {fin: '실적', news: '뉴스', macro: '금리·물가', price: '가격 흐름'}, ARW = {up: ['▲ 좋음', 'up'], flat: ['■ 중립', ''], down: ['▼ 나쁨', 'dn']};
+function longBox() {
+  const L = D.L.funds[sym].long; if (!L) return null;
+  return sec('', el('div', {className: 'hd'}, t('h2', '6개월 이상 종합 추세'), t('span', LEAN[L.lean], 'jd ' + (L.lean === 'up' ? 'up' : L.lean === 'down' ? 'dn' : ''))), t('p', L.view, 'verdict'),
+    Object.keys(SIGN).map(k => { const x = L.signals[k]; return el('details', {className: 'it'}, el('summary', {}, el('div', {className: 'row'}, t('span', SIGN[k]), t('b', ARW[x.dir][0], ARW[x.dir][1]))), t('p', x.text)); }),
+    t('p', '네 근거의 방향을 더해 +2 이상이면 평소보다 강함, −2 이하면 평소보다 약함으로 봅니다. 실적은 주요 종목 재무제표, 뉴스는 6개월 기사 조정, 가격 흐름은 6개월 수익률과 200일 평균 위치로 정해지며 검사 도구가 맞는지 확인합니다. 이 판단은 확률 숫자를 바꾸지 않습니다.', 'mut'));
+}
 function look() {
   const {L, M} = D, f = L.funds[sym], m = M.date === L.date ? M.funds[sym].outlook : {}, N = L.market.news;
-  return [sec('', t('h2', `${sym} 전망`), L.dawn && t('h3', '마감 때 쓴 요약'), t('p', f.outlook.summary), t('p', `과거 주가로 구한 계산값에, 뉴스 메뉴에 모은 ${mine().length}건과 차트의 영향을 더했습니다.`, 'mut'), el('button', {className: 'more', onclick: () => go('')}, '바탕이 된 뉴스 보기')),
+  return [longBox(), sec('', t('h2', `${sym} 전망`), L.dawn && t('h3', '마감 때 쓴 요약'), t('p', f.outlook.summary), t('p', `과거 주가로 구한 계산값에, 뉴스 메뉴에 모은 ${mine().length}건과 차트의 영향을 더했습니다.`, 'mut'), el('button', {className: 'more', onclick: () => go('')}, '바탕이 된 뉴스 보기')),
     ...LHZ.map(([h, n]) => {
       const x = f.outlook.h[h], g = m[h], part = (l, v) => el('span', {}, l, t('b', v ? sg(v) + '%p' : '0', dir(v))), rg = (a, b) => g ? ` (${pc(g[a], 0)} ~ ${pc(g[b], 0)})` : '';
       return sec(h === '21' ? 'short' : '', h === '21' ? t('p', '아래 1개월은 짧은 기간이라 참고용입니다. 길게 모을 때는 위의 6개월 이상을 보세요.', 'mut') : null, el('div', {className: 'hd'}, t('h2', n + ' 뒤 오를 확률'), t('span', x.up + '%', 'big num')), x.prev != null && x.prev !== x.up ? t('small', `마감 때 ${x.prev}%`) : null,
@@ -322,7 +331,8 @@ function fin() {
   const k = (l, v, p) => el('div', {className: 'kpi'}, t('small', l), t('b', p ? pc(v, 0) : pp(v), 'num ' + (p ? dir(v) : '')));
   return [sec('', t('h2', `${sym} 주요 종목 실적`), t('p', `상위 ${f.of}개 회사(${sym}의 약 ${Math.round(f.listed * 100)}%) 가운데 검사를 통과한 ${f.n}개(약 ${Math.round(f.covered * 100)}%)의 비중 평균입니다. 최근 4개 분기 합을 1년 전과 견줬습니다.`, 'mut'),
       el('div', {className: 'kpis'}, k('매출 성장', f.rev_growth, true), k('영업이익률', f.op_margin), k('남는 현금 비율', f.fcf_margin), k('설비 투자 증가', f.capex_growth, true)),
-      f.op_margin != null && f.op_margin_prev != null ? t('p', `영업이익률은 1년 전 ${pp(f.op_margin_prev)}에서 ${pp(f.op_margin)}가 됐습니다.`, 'mut') : null),
+      f.op_margin != null && f.op_margin_prev != null ? t('p', `영업이익률은 1년 전 ${pp(f.op_margin_prev)}에서 ${pp(f.op_margin)}가 됐습니다.`, 'mut') : null,
+      D.L.funds[sym].long?.fin ? [t('h3', 'AI 해설'), t('p', D.L.funds[sym].long.fin), t('p', `${md(D.L.date)} 마감 분석. 해설 속 숫자는 검사 도구가 이 화면의 재무제표 값과 맞는지 확인합니다.`, 'mut')] : null),
     sec('', t('h2', '회사별'), list.map(([s, c]) => el('details', {className: 'it'}, el('summary', {}, el('span', {}, el('small', {}, t('b', CHK[c.check.grade][0], CHK[c.check.grade][1]), c.asof ? ` · ${md(c.asof)} 분기까지` : ''), t('b', nm(s), 'tt'),
         c.ok ? el('small', {}, `매출 ${pc(c.growth.rev_ttm, 0)} · 영업이익률 ${pp(c.margin.op)} · 남는 현금 ${pp(c.cash.fcf_margin)}`) : null, c.flags?.length ? el('small', {}, c.flags.map(x => t('b', x[0] + ' ', x[1] === 'up' ? 'up' : x[1] === 'down' ? 'dn' : ''))) : null)),
       el('dl', {}, c.ok ? [t('dt', '최근 4개 분기의 1년 전 대비 매출'), t('dd', c.growth.rev_q.map(v => pc(v, 0)).join(' → ')), t('dt', '설비 투자 / 매출'), t('dd', pp(c.cash.capex_rev)), t('dt', '연구개발비 / 매출'), t('dd', pp(c.cash.rnd_rev))] : null,

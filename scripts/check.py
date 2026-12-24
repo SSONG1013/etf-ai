@@ -12,6 +12,95 @@ ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
 ROOM = N.AI
 ORDERS = re.compile(r"(매수|매도)\s*(하세요|하십시오|추천|권장)|사세요|파세요|반드시 오|무조건|확실히 (오|내)")
 PRICE = re.compile(r"\$\s*\d|\d[\d,.]*\s*달러(?!\s*(규모|어치))")
+LONG_FROM = "2026-12-24T06:00Z"  # 이 뒤에 만든 분석부터 종합 추세(long)가 있어야 한다
+SIDE = {"up": 1, "flat": 0, "down": -1}
+BASE = {"QLD": "QQQ", "TQQQ": "QQQ"}
+
+
+def fundamentals():
+    f = ROOT / "data" / "fundamentals.json"
+    try:
+        return json.loads(f.read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def fin_numbers(F, etf):
+    """실적 해설에 쓸 수 있는 % 숫자들(ETF 평균과 그 상위 종목 값, 반올림 두 가지)"""
+    vals, b = [], F["funds"].get(etf, {})
+    vals += [b.get(k) for k in ("rev_growth", "op_margin", "op_margin_prev", "fcf_margin", "capex_growth", "covered", "listed")]
+    for s in F.get("hold", {}).get(etf, []):
+        c = F["companies"].get(s, {})
+        if not c.get("ok"):
+            continue
+        vals += [c["growth"]["rev_ttm"], *c["growth"]["rev_q"], *c["margin"].values(), *c["cash"].values(), *c["safety"].values()]
+    out = set()
+    for v in vals:
+        if isinstance(v, (int, float)):
+            out |= {f"{abs(v) * 100:.0f}", f"{abs(v) * 100:.1f}"}
+            if b.get("op_margin") is not None and b.get("op_margin_prev") is not None:
+                d = b["op_margin"] - b["op_margin_prev"]
+                out |= {f"{abs(d) * 100:.0f}", f"{abs(d) * 100:.1f}"}
+    return out
+
+
+def long_check(a, m, F, bad, text):
+    """6개월 이상 종합 추세: 실적·뉴스·금리 물가·가격 흐름 네 근거의 방향과 종합 판단"""
+    fam = {}
+    for s in ORDER:
+        L, w = a["funds"][s].get("long"), f"{s}.long"
+        if not isinstance(L, dict):
+            bad(w, "종합 추세(long)가 있어야 함: view, fin, signals, lean")
+            continue
+        text(w + ".view", L.get("view"), 60, 450)
+        text(w + ".fin", L.get("fin"), 30, 300)
+        sig = L.get("signals") or {}
+        if set(sig) != {"fin", "news", "macro", "price"}:
+            bad(w + ".signals", "fin, news, macro, price 네 가지가 있어야 함")
+            continue
+        for k, x in sig.items():
+            if not isinstance(x, dict) or x.get("dir") not in SIDE:
+                bad(f"{w}.signals.{k}.dir", "up, flat, down 중 하나")
+                continue
+            text(f"{w}.signals.{k}.text", x.get("text"), 10, 200)
+        if any(not isinstance(x, dict) or x.get("dir") not in SIDE for x in sig.values()):
+            continue
+        d = {k: SIDE[x["dir"]] for k, x in sig.items()}
+        # 뉴스: 6개월 기사 조정의 방향과 어긋나지 않게
+        n = a["funds"][s]["outlook"]["h"]["126"].get("news", 0)
+        if (n >= 1 and d["news"] < 0) or (n <= -1 and d["news"] > 0):
+            bad(w + ".signals.news", f"6개월 기사 조정({n:+d}%p)과 방향이 어긋남")
+        # 가격 흐름: 6개월 수익률과 200일 평균 위치가 같은 쪽일 때만 up/down
+        g = m["funds"][s]
+        m6, g200 = g["ret"].get("m6"), g.get("gap200")
+        if d["price"] > 0 and not (m6 and m6 > 0 and g200 > 0):
+            bad(w + ".signals.price", "6개월 수익률과 200일 평균 대비가 모두 +일 때만 up")
+        if d["price"] < 0 and not (m6 and m6 < 0 and g200 < 0):
+            bad(w + ".signals.price", "6개월 수익률과 200일 평균 대비가 모두 -일 때만 down")
+        # 실적: fundamentals.json의 ETF 평균으로
+        b = (F or {}).get("funds", {}).get(BASE.get(s, s))
+        if not b or (b.get("covered") or 0) < .2 or b.get("rev_growth") is None:
+            if d["fin"]:
+                bad(w + ".signals.fin", "실적 자료가 상위 종목 비중 20%보다 적게 반영되어 flat이어야 함")
+        else:
+            dm = (b["op_margin"] - b["op_margin_prev"]) if b.get("op_margin") is not None and b.get("op_margin_prev") is not None else 0
+            if d["fin"] > 0 and not (b["rev_growth"] > 0 and dm >= -.02):
+                bad(w + ".signals.fin", "매출이 늘고 이익률이 2%p 넘게 나빠지지 않았을 때만 up")
+            if d["fin"] < 0 and not (b["rev_growth"] < .05 or dm <= -.02):
+                bad(w + ".signals.fin", "매출 성장이 5%보다 낮거나 이익률이 2%p 넘게 나빠졌을 때만 down")
+            nums = fin_numbers(F, BASE.get(s, s))
+            for x in re.findall(r"(\d+(?:\.\d+)?)\s*%", L.get("fin") or ""):
+                if x not in nums:
+                    bad(w + ".fin", f"{x}%는 fundamentals.json에 없는 숫자")
+        # 종합: 네 방향의 합이 +2 이상이면 up, -2 이하면 down, 그 사이면 flat
+        tot = sum(d.values())
+        want = "up" if tot >= 2 else "down" if tot <= -2 else "flat"
+        if L.get("lean") != want:
+            bad(w + ".lean", f"네 근거의 합이 {tot:+d}이므로 {want}여야 함")
+        if s in ("QQQ", "QLD", "TQQQ"):
+            fam[s] = (d["fin"], d["macro"])
+    if len(set(fam.values())) > 1:
+        bad("long", "QQQ, QLD, TQQQ는 같은 지수라 실적(fin)과 금리·물가(macro) 방향이 같아야 함")
 
 
 def check(a, m, t=None):
@@ -90,6 +179,8 @@ def check(a, m, t=None):
             texts(s + ".invest.pros", v["pros"], 2, 4)
             texts(s + ".invest.risks", v["risks"], 2, 4)
             texts(s + ".invest.watch", v["watch"], 1, 4)
+        if a.get("made", "") >= LONG_FROM or any("long" in f for f in a["funds"].values()):
+            long_check(a, m, fundamentals(), bad, text)
     except (KeyError, TypeError, AttributeError) as e:
         bad("형식", repr(e))
     return err
