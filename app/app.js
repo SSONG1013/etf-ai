@@ -303,19 +303,19 @@ function news() {
       row('개장 예측', o?.n ? `${o.days}번, 폭 적중 ${(o.hit * 100).toFixed(0)}%` : '채점 대기'), t('p', '첫 채점은 첫 분석 뒤 약 한 달이 지나면 나옵니다.', 'mut'))];
 }
 /* 실적: SEC 공시로 계산한 주요 종목 재무제표. 검사를 통과한 회사만 평균에 넣는다 */
-const SRC = {1: ['원자료', 'up'], 2: ['주요 언론', ''], 3: ['기타 출처', 'dn']}, CHK = {ok: ['검사 통과', 'up'], warn: ['확인 필요', ''], fail: ['계산 못 함', 'dn']};
+const SRC = {1: ['원자료', ''], 2: ['주요 언론', ''], 3: ['기타 출처', '']}, CHK = {ok: ['검사 통과', ''], warn: ['확인 필요', ''], fail: ['계산 못 함', '']}, pp = v => v == null ? '-' : Math.round(v * 100) + '%';
 function fin() {
   const F = D.F, base = sym === 'SPY' ? 'SPY' : sym === 'AIQ' ? 'AIQ' : 'QQQ';
   if (!F) return [sec('', t('h2', '주요 종목 실적'), t('p', '재무제표 자료를 아직 받지 못했습니다. 매주 일요일에 새로 계산합니다.', 'mut'))];
   const f = F.funds[base], nm = s => F.names?.[s] || s;
   const list = Object.entries(F.companies).filter(([s]) => (F.hold?.[base] || []).includes(s)).sort((a, b) => F.hold[base].indexOf(a[0]) - F.hold[base].indexOf(b[0]));
-  const k = (l, v, p) => el('div', {className: 'kpi'}, t('small', l), t('b', pc(v, 0), 'num ' + (p ? dir(v) : '')));
+  const k = (l, v, p) => el('div', {className: 'kpi'}, t('small', l), t('b', p ? pc(v, 0) : pp(v), 'num ' + (p ? dir(v) : '')));
   return [sec('', t('h2', `${sym} 주요 종목 실적`), t('p', `상위 ${f.of}개 회사(${sym}의 약 ${Math.round(f.listed * 100)}%) 가운데 검사를 통과한 ${f.n}개(약 ${Math.round(f.covered * 100)}%)의 비중 평균입니다. 최근 4개 분기 합을 1년 전과 견줬습니다.`, 'mut'),
-      el('div', {className: 'kpis'}, k('매출 성장', f.rev_growth, true), k('영업이익률', f.op_margin), k('남는 현금 비율', f.fcf_margin), k('설비 투자 증가', f.capex_growth)),
-      f.op_margin != null && f.op_margin_prev != null ? t('p', `영업이익률은 1년 전 ${pc(f.op_margin_prev, 0)}에서 ${pc(f.op_margin, 0)}가 됐습니다.`, 'mut') : null),
+      el('div', {className: 'kpis'}, k('매출 성장', f.rev_growth, true), k('영업이익률', f.op_margin), k('남는 현금 비율', f.fcf_margin), k('설비 투자 증가', f.capex_growth, true)),
+      f.op_margin != null && f.op_margin_prev != null ? t('p', `영업이익률은 1년 전 ${pp(f.op_margin_prev)}에서 ${pp(f.op_margin)}가 됐습니다.`, 'mut') : null),
     sec('', t('h2', '회사별'), list.map(([s, c]) => el('details', {className: 'it'}, el('summary', {}, el('span', {}, el('small', {}, t('b', CHK[c.check.grade][0], CHK[c.check.grade][1]), c.asof ? ` · ${md(c.asof)} 분기까지` : ''), t('b', nm(s), 'tt'),
-        c.ok ? el('small', {}, `매출 ${pc(c.growth.rev_ttm, 0)} · 영업이익률 ${pc(c.margin.op, 0)} · 남는 현금 ${pc(c.cash.fcf_margin, 0)}`) : null, c.flags?.length ? el('small', {}, c.flags.map(x => t('b', x[0] + ' ', x[1] === 'up' ? 'up' : x[1] === 'down' ? 'dn' : ''))) : null)),
-      el('dl', {}, c.ok ? [t('dt', '최근 4개 분기의 1년 전 대비 매출'), t('dd', c.growth.rev_q.map(v => pc(v, 0)).join(' → ')), t('dt', '설비 투자 / 매출'), t('dd', pc(c.cash.capex_rev, 0)), t('dt', '연구개발비 / 매출'), t('dd', pc(c.cash.rnd_rev, 0))] : null,
+        c.ok ? el('small', {}, `매출 ${pc(c.growth.rev_ttm, 0)} · 영업이익률 ${pp(c.margin.op)} · 남는 현금 ${pp(c.cash.fcf_margin)}`) : null, c.flags?.length ? el('small', {}, c.flags.map(x => t('b', x[0] + ' ', x[1] === 'up' ? 'up' : x[1] === 'down' ? 'dn' : ''))) : null)),
+      el('dl', {}, c.ok ? [t('dt', '최근 4개 분기의 1년 전 대비 매출'), t('dd', c.growth.rev_q.map(v => pc(v, 0)).join(' → ')), t('dt', '설비 투자 / 매출'), t('dd', pp(c.cash.capex_rev)), t('dt', '연구개발비 / 매출'), t('dd', pp(c.cash.rnd_rev))] : null,
         t('dt', '자료 검사'), t('dd', c.check.notes.length ? c.check.notes.join(' / ') : '누적 값 대조, 신선도, 이상치 검사를 모두 통과했습니다.'),
         c.src ? [t('dt', '원문'), el('dd', {}, el('a', {href: c.src, target: '_blank', rel: 'noopener noreferrer'}, `SEC 공시${c.filed ? ` (${c.filed.form}, ${md(c.filed.date)} 접수)` : ''}에서 보기`))] : null))),
       t('p', `회사가 SEC에 낸 10-Q·10-K 숫자로 ${kst(F.made)}에 계산했습니다. 외국 회사와 새로 상장한 회사는 1년 전과 견줄 자료가 없어 평균에서 뺐습니다. 보유 비중은 ${md(F.holdings[base])} 기준입니다.`, 'mut'))];

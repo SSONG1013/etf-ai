@@ -181,7 +181,7 @@ def analyze(facts, cik, today):
                    "debt_equity": ratio(debt, eq)},
         "check": {"grade": grade, "notes": notes},
         "src": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=10-&dateb=&owner=include&count=40",
-        "filed": {"form": f["form"], "date": f["filed"], "accn": f["accn"]} if f else None,
+        "filed": {"form": f["form"], "date": f["filed"], "accn": f.get("accn")} if f else None,
     }
     out["flags"] = flags(out)
     return out
