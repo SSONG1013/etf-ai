@@ -177,7 +177,7 @@ def analyze(facts, cik, today, origin="SEC 공시", src=None):
 
 def finnhub(sym, token):
     """Finnhub가 옮겨 둔 10-Q·10-K 원문 숫자를 SEC companyfacts와 같은 모양으로 바꾼다.
-    손익표는 분기 3개월 값, 현금흐름표는 회계연도 누적 값, 10-K는 1년 값으로 보고 기간을 붙인다.
+    10-Q 값은 회계연도 첫날(startDate)부터의 누적이라, 누적끼리 빼서 분기 값을 만든다.
     기간을 잘못 붙이면 누적 값 대조와 Tiingo 대조에서 걸린다."""
     rows = []
     for freq in ("quarterly", "annual"):
@@ -220,8 +220,8 @@ def finnhub(sym, token):
                     continue
                 tag = c[8:]
                 row = {"end": end, "val": v, "form": form, "filed": (r.get("filedDate") or end)[:10], "accn": r.get("accessNumber")}
-                if part != "bs":
-                    st = fy_start(end) if (form.startswith("10-K") or part == "cf") else q_start(end)
+                if part != "bs":  # Finnhub의 10-Q 값은 회계연도 첫날부터의 누적이고, 그 첫날이 startDate에 있다
+                    st = (r.get("startDate") or "")[:10] or (fy_start(end) if (form.startswith("10-K") or part == "cf") else q_start(end))
                     if not st:
                         continue
                     row["start"] = st
