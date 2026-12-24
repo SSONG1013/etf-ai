@@ -10,6 +10,8 @@ const t = (g, s, c = '') => el(g, {className: c}, s);
 const sg = (v, n = 0) => { const a = Math.abs(v).toFixed(n); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a; };
 const pc = (v, n = 1) => v == null ? '-' : sg(v * 100, n) + '%';
 const dir = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const TEN = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'], ten = p => `열 번 중 ${TEN[Math.max(1, Math.min(10, Math.round(p / 10)))]} 번쯤`;
+const MOOD_ENV = {good: '흐름이 좋은 편', mid: '보통', caution: '흔들림이 커서 조심할 때'};
 const at = z => new Date(z.replace(/(\d\d:\d\d)Z$/, '$1:00Z'));
 const kst = z => { const s = new Date(+at(z) + 324e5).toISOString(); return `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일 ${s.slice(11, 16)}`; };
 const mem = {get(k) { try { return localStorage.getItem('etf.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('etf.' + k, v); } catch { /* 저장이 막힌 브라우저 */ } }};
@@ -76,15 +78,41 @@ function move(s) {
   const {L, M} = D, d = L.dawn, end = M.date > L.date || !d?.move;
   return {v: end ? M.funds[s].ret.d1 : d.move[s], end, name: end ? '마감' : d.closed ? '개장 전' : '장중', when: end ? `${+M.date.slice(5, 7)}월 ${+M.date.slice(8)}일 미국 마감` : kst(d.at)};
 }
+/* 처음 보는 사람을 위한 안내. 닫으면 다시 나오지 않는다 */
+function guide() {
+  if (mem.get('guide') === 'off') return null;
+  return sec('guide', el('div', {className: 'hd'}, t('h2', '이 앱 보는 법'), el('button', {className: 'x', ariaLabel: '안내 닫기', onclick: () => { mem.set('guide', 'off'); draw(); }}, '닫기')),
+    el('ol', {}, t('li', '위에서 ETF(QQQ, SPY, AIQ)를 고릅니다.'), t('li', '"한 장 요약"에서 6개월·2년 뒤 오를 확률과 지금 상황을 봅니다.'), t('li', '왜 그런지는 전망 탭, 근거가 된 소식은 뉴스 탭, 회사 성적표는 실적 탭에 있습니다.'), t('li', '확률은 과거 기록을 10만 번 흉내 낸 값에 뉴스를 조금 더한 것입니다. 사라는 뜻이 아닙니다.')),
+    t('p', '모르는 말은 이 화면 맨 아래 "어려운 말 풀이"에 있습니다.', 'mut'));
+}
+/* 어려운 말 풀이 */
+const WORDS = [['ETF', '여러 회사 주식을 한 바구니에 담아 한 번에 사고팔 수 있게 만든 상품입니다. QQQ는 나스닥 큰 회사 100곳, SPY는 미국 큰 회사 500곳을 담습니다.'],
+  ['오를 확률', '과거처럼 움직인다고 보고 앞날을 10만 번 흉내 냈을 때, 그 기간 뒤에 지금보다 오른 경우의 비율입니다.'],
+  ['%p (퍼센트 포인트)', '확률이 몇 %만큼 바뀌었는지입니다. 60%가 62%가 되면 +2%p입니다.'],
+  ['범위 (61~72%)', '과거의 평균 성장을 잘못 짐작했을 수도 있어, 확률이 이 정도 사이일 수 있다는 뜻입니다.'],
+  ['지금 상황', '실적, 뉴스, 금리·물가, 가격 흐름 네 가지를 보고 평소보다 좋은지 판단한 것입니다. 확률 숫자는 바꾸지 않습니다.'],
+  ['200일 평균', '최근 200일 동안 가격의 평균입니다. 지금 가격이 이보다 위면 긴 흐름이 좋은 편으로 봅니다.'],
+  ['영업이익률', '물건을 팔아 번 돈 가운데 회사 운영비를 빼고 남는 비율입니다. 높을수록 장사를 잘하는 것입니다.'],
+  ['남는 현금', '실제로 들어온 현금에서 공장·데이터센터에 쓴 돈을 빼고 남은 돈입니다.'],
+  ['적립', '매달 같은 금액을 꾸준히 넣는 방법입니다. 비쌀 때는 적게, 쌀 때는 많이 사게 됩니다.'],
+  ['금리', '돈을 빌리는 값입니다. 금리가 높으면 회사가 앞으로 벌 돈의 가치가 낮게 계산되어 주가에 부담이 됩니다.']];
+const words = () => sec('', el('details', {}, t('summary', '어려운 말 풀이'), el('dl', {className: 'words'}, WORDS.map(([a, b]) => [t('dt', a), t('dd', b)]))));
 function now() {
   const {L} = D, d = L.dawn, f = L.funds[sym], x = f.outlook.h['126'];
-  return [sec('now', t('h2', d ? `${title(d)} ${kst(d.made)}` : `마감 분석 ${L.date}`), t('p', L.market.summary)),
+  const y = f.outlook.h['504'];
+  return [guide(),
+    sec('card1', t('h2', `${sym} 한 장 요약`), t('p', NAME[sym] + '에 투자하는 ETF', 'mut'),
+      el('div', {className: 'kpis'}, el('div', {className: 'kpi'}, t('small', '6개월 뒤 지금보다 오를 확률'), t('b', x.up + '%', 'num'), t('small', ten(x.up))), el('div', {className: 'kpi'}, t('small', '2년 뒤 지금보다 오를 확률'), t('b', y.up + '%', 'num'), t('small', ten(y.up)))),
+      f.long ? el('button', {className: 'row to', onclick: () => { tab = 'look'; draw(); scrollTo(0, 0); }}, t('span', '지금 상황(실적·뉴스·금리·가격)'), t('b', LEAN[f.long.lean])) : null,
+      row('지금 분위기', MOOD_ENV[f.invest.env]), t('p', f.invest.summary),
+      t('p', '확률은 약속이 아닙니다. 70%여도 열 번 중 세 번은 내립니다.', 'mut')),
+    sec('now', t('h2', '오늘 달라진 점'), t('p', d ? `${title(d)} ${kst(d.made)}` : `${md(L.date)} 미국 마감 분석`, 'mut'), t('p', L.market.summary)),
     f.long ? sec('', el('button', {className: 'row to', onclick: () => { tab = 'look'; draw(); scrollTo(0, 0); }}, t('span', `${sym} 6개월 이상 종합 추세`), t('b', LEAN[f.long.lean])), t('p', f.long.view, 'mut')) : null,
-    sec('', t('h2', '한눈에 보기'), el('table', {}, el('tr', {}, ['종목', move(sym).name, '6개월', '2년', '투자 환경'].map(h => t('th', h))),
+    sec('', t('h2', '한눈에 보기'), el('table', {}, el('tr', {}, ['종목', move(sym).name, '6개월 뒤', '2년 뒤', '분위기'].map(h => t('th', h))),
       ORDER.map(s => { const g = L.funds[s], m = move(s).v; return el('tr', {}, el('td', {}, el('button', {onclick: () => pick(s)}, s)), t('td', pc(m, 2), dir(m)), ...['126', '504'].map(h => { const x = g.outlook.h[h], b = band(x); return el('td', {}, x.up + '%', b && t('small', `${b[0]}~${b[1]}`, 'bd2')); }), t('td', ENV[g.invest.env])); })),
-      t('p', `6개월과 2년 뒤 지금보다 오를 확률입니다. 길게 모으는 분을 위해 6개월 이상을 먼저 보여 줍니다. 작은 숫자는 불확실한 범위입니다. 50%대는 동전 던지기와 비슷합니다.${` 움직임은 ${move(sym).when} 기준입니다.`}`, 'mut')),
+      t('p', `숫자는 지금보다 오를 확률이고, 아래 작은 숫자는 그럴 수 있는 범위입니다. 50%대는 동전 던지기와 비슷합니다. 하루 움직임은 ${move(sym).when} 기준입니다.`, 'mut')),
     gapBox(),
-    d && !d.open ? sec('', t('h2', `${sym} 지금`), el('p', {className: 'big num ' + dir(move(sym).v)}, pc(move(sym).v, 2)), t('p', `${move(sym).when} 기준, 그 전날 마감 대비`, 'mut'), move(sym).end && t('p', `마감 뒤 새 분석을 기다리는 중입니다. 확률과 설명은 ${kst(d.made)} 분석입니다.`, 'mut'), t('p', d.note[sym]), x.prev != null && row('6개월 오를 확률', `마감 때 ${x.prev}% → ${x.up}%`)) : null];
+    d && !d.open ? sec('', t('h2', `${sym} 지금`), el('p', {className: 'big num ' + dir(move(sym).v)}, pc(move(sym).v, 2)), t('p', `${move(sym).when} 기준, 그 전날 마감 대비`, 'mut'), move(sym).end && t('p', `마감 뒤 새 분석을 기다리는 중입니다. 확률과 설명은 ${kst(d.made)} 분석입니다.`, 'mut'), t('p', d.note[sym]), x.prev != null && row('6개월 오를 확률', `마감 때 ${x.prev}% → ${x.up}%`)) : null, words()];
 }
 /* 산업별로 확률을 움직인 폭 [id, 이름, %p, 건수] */
 const band = x => x.lo == null ? null : [x.lo, x.hi].map(v => Math.max(1, Math.min(99, v + x.up - x.base)));
@@ -112,13 +140,15 @@ function longBox() {
     Object.keys(SIGN).map(k => { const x = L.signals[k]; return el('details', {className: 'it'}, el('summary', {}, el('div', {className: 'row'}, t('span', SIGN[k]), t('b', ARW[x.dir][0], ARW[x.dir][1]))), t('p', x.text)); }),
     t('p', '네 근거의 방향을 더해 +2 이상이면 평소보다 강함, −2 이하면 평소보다 약함으로 봅니다. 실적은 주요 종목 재무제표, 뉴스는 6개월 기사 조정, 가격 흐름은 6개월 수익률과 200일 평균 위치로 정해지며 검사 도구가 맞는지 확인합니다. 이 판단은 확률 숫자를 바꾸지 않습니다.', 'mut'));
 }
+/* 6개월과 1년은 펼쳐 두고, 1년 6개월·2년·1개월은 눌러야 펼친다(화면을 짧게) */
+const fold = (h, n, x, ...k) => ['126', '252'].includes(h) ? sec('', ...k) : sec('fold', el('details', {}, el('summary', {}, el('div', {className: 'row'}, t('span', `${n} 뒤 오를 확률${h === '21' ? ' (참고)' : ''}`), t('b', x.up + '%', 'num'))), ...k));
 function look() {
   const {L, M} = D, f = L.funds[sym], m = M.date === L.date ? M.funds[sym].outlook : {}, N = L.market.news;
   return [longBox(), sec('', t('h2', `${sym} 전망`), L.dawn && t('h3', '마감 때 쓴 요약'), t('p', f.outlook.summary), t('p', `과거 주가로 구한 계산값에, 뉴스 메뉴에 모은 ${mine().length}건과 차트의 영향을 더했습니다.`, 'mut'), el('button', {className: 'more', onclick: () => go('')}, '바탕이 된 뉴스 보기')),
     ...LHZ.map(([h, n]) => {
       const x = f.outlook.h[h], g = m[h], part = (l, v) => el('span', {}, l, t('b', v ? sg(v) + '%p' : '0', dir(v))), rg = (a, b) => g ? ` (${pc(g[a], 0)} ~ ${pc(g[b], 0)})` : '';
-      return sec(h === '21' ? 'short' : '', h === '21' ? t('p', '아래 1개월은 짧은 기간이라 참고용입니다. 길게 모을 때는 위의 6개월 이상을 보세요.', 'mut') : null, el('div', {className: 'hd'}, t('h2', n + ' 뒤 오를 확률'), t('span', x.up + '%', 'big num')), x.prev != null && x.prev !== x.up ? t('small', `마감 때 ${x.prev}%`) : null,
-        bandBar(x), el('div', {className: 'eq num'}, el('span', {}, '계산값', t('b', x.base + '%')), part('뉴스', x.news), part('차트 등', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
+      return fold(h, n, x, h === '21' ? t('p', '1개월은 짧은 기간이라 참고용입니다. 길게 모을 때는 6개월 이상을 보세요.', 'mut') : null, el('div', {className: 'hd'}, t('h2', n + ' 뒤 오를 확률'), t('span', x.up + '%', 'big num')), x.prev != null && x.prev !== x.up ? t('small', `마감 때 ${x.prev}%`) : null,
+        t('p', `${n} 뒤 지금보다 오를 가능성은 ${ten(x.up)}입니다.`, 'mut'), bandBar(x), el('div', {className: 'eq num'}, el('span', {}, '과거 기록', t('b', x.base + '%')), part('뉴스', x.news), part('그래프', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
         el('div', {className: 'sc'}, [['나쁜 경우', 'bad', 'p10', 'p25', 'dn'], ['보통', 'mid', 'p25', 'p75', ''], ['좋은 경우', 'good', 'p75', 'p90', 'up']].map(([l, k, a, b, c]) => el('p', {}, t('b', l, c), t('small', rg(a, b), 'num'), el('br'), x[k]))),
         x.by?.length ? el('details', {}, t('summary', '어떤 뉴스가 움직였나요?'), t('p', '산업을 누르면 그 뉴스로 갑니다.', 'mut'), groups(x.by, N).map(([id, k, v, c]) => el('button', {className: 'row to', onclick: () => go(id)}, t('span', `${k} ${c}건`), t('b', v ? sg(v, 1) + '%p' : '거의 없음', 'num ' + dir(v)))), t('h3', '영향이 큰 기사'), x.by.slice(0, 3).map(([i, v]) => art(N[i], v)), t('p', '비슷한 소식은 줄여서 세고, 오래된 소식일수록 작게 셉니다. 반올림 때문에 합계가 조금 다를 수 있습니다.', 'mut')) : null);
     }), calibBox(), sec('', t('h3', '불확실한 정도는 무엇인가요?'), t('p', '점은 계산한 확률이고, 띠는 과거의 평균 성장을 잘못 짐작했을 때 확률이 바뀔 수 있는 폭입니다. 열 번 중 여덟 번쯤을 생각한 폭입니다. 띠가 50%를 품으면 오를지 내릴지 말하기 어렵습니다.'), t('p', '앞으로가 과거와 전혀 다르게 움직일 가능성은 들어 있지 않으므로, 실제로는 이보다 더 불확실합니다.', 'mut'), M.mc?.since && t('p', `기록이 길수록 띠가 좁아집니다. SPY는 같은 지수를 따르는 펀드를 이어 ${M.mc.since.SPY.slice(0, 4)}년부터, QQQ와 AIQ는 ${M.mc.since.QQQ.slice(0, 4)}년부터의 기록을 씁니다.`, 'mut'), t('p', '괄호 안은 그 경우의 수익률 폭입니다. 10번 중 2번꼴로 이 폭을 벗어날 수 있고, 1년이 넘는 전망은 맞히기 어렵습니다.', 'mut'))];
@@ -347,7 +377,7 @@ function draw() {
   $('#tabs').replaceChildren(...TABS.map(([k, n]) => el('button', {ariaPressed: String(tab === k), onclick: () => { tab = k; draw(); scrollTo(0, 0); }}, n)));
   if (!D) { $('#when').textContent = busy ? '분석을 받는 중입니다' : '분석을 받지 못했습니다'; $('#main').replaceChildren(sec('', t('p', '인터넷 연결을 확인하고 새로받기를 눌러 주세요.'))); return; }
   const {L, M} = D, d = L.dawn, made = d?.made || L.made, hours = (Date.now() - +at(made)) / 36e5, old = hours > 30;
-  $('#when').textContent = `${D.off ? '연결 안 됨, 저장된 분석 · ' : ''}${d ? title(d) : '마감 분석'} ${kst(made)}${old ? ` · ${Math.floor(hours / 24)}일 전` : ''}`; $('#when').className = old || D.off ? 'old' : '';
+  $('#when').textContent = `${D.off ? '연결 안 됨, 저장된 분석 · ' : ''}${md(L.date)} 미국 마감 분석 · ${kst(made)} ${d ? title(d) : '작성'}${old ? ` · ${Math.floor(hours / 24)}일 전` : ''}`; $('#when').className = old || D.off ? 'old' : '';
   $('#funds').replaceChildren(...ORDER.map(s => { const m = move(s).v; return el('button', {ariaPressed: String(s === sym), ariaLabel: `${s} ${NAME[s]} ${pc(m, 1)}`, onclick: () => pick(s)}, s, t('small', pc(m, 1), 'num ' + dir(m))); }));
   $('#main').replaceChildren(...PAGE[tab]().filter(Boolean), el('footer', {}, t('p', '해당 사이트는 AI를 기반으로 검색된 자료입니다. 참고자료만으로 활용하시길 바랍니다.'), t('p', `${L.date} 미국 마감 자료로 ${L.model}가 분석했습니다. 매매 지시가 아닙니다.`), views.length ? t('p', `조회 오늘 ${views[0].toLocaleString()} · 누적 ${views[1].toLocaleString()}`, 'num') : null));
   scrollTo(0, keep);
