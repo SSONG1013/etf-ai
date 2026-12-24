@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: "17 10 * * 1-5"
   workflow_dispatch:
+    inputs:
+      debug:
+        description: "Finnhub 원자료를 로그에 찍을 종목"
+        default: ""
 permissions:
   contents: write
 concurrency: fundamentals
@@ -21,6 +25,7 @@ jobs:
           SEC_UA: ${{ secrets.SEC_UA || 'etf-ai okmyway4@naver.com' }}
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
           FINNHUB_TOKEN: ${{ secrets.FINNHUB_TOKEN }}
+          FH_DEBUG: ${{ inputs.debug }}
         run: python3 scripts/fundamentals.py
       - name: 저장
         if: always()

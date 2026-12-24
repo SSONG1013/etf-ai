@@ -185,6 +185,10 @@ def finnhub(sym, token):
         rows += d.get("data") or []
         time.sleep(1.1)  # 무료 요금제 분당 60번 아래로
     rows = [r for r in rows if r.get("form") in FORMS and r.get("endDate")]
+    if os.environ.get("FH_DEBUG") == sym:  # 기간 붙이는 방식을 확인할 때만
+        for r in sorted(rows, key=lambda r: r["endDate"])[-10:]:
+            rv = [(x["concept"], x["value"]) for x in (r.get("report") or {}).get("ic", []) if "Revenue" in str(x.get("concept"))][:3]
+            print("FH", r.get("form"), r.get("year"), r.get("quarter"), r.get("startDate"), r.get("endDate"), rv)
     if not rows:
         return None, None
     ends = lambda f: sorted({r["endDate"][:10] for r in rows if r["form"].startswith(f)})
