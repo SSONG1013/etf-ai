@@ -14,7 +14,7 @@ import re
 import zlib
 import time
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -161,8 +161,8 @@ def latest_filing(facts):
     return best
 
 
-def analyze(facts, cik, today):
-    """SEC 자료로 분석"""
+def analyze(facts, cik, today, origin="SEC 공시", src=None):
+    """SEC 형식 자료로 분석(SEC에서 직접 받았거나 Finnhub가 옮긴 공시)"""
     q, notes = {}, []
     for k, v in TAGS.items():
         q[k], n = quarters(facts, v)
@@ -170,9 +170,59 @@ def analyze(facts, cik, today):
             notes += n
     stock = {k: point(facts, v)[1] for k, v in STOCK.items()}
     f = latest_filing(facts)
-    return build(q, stock, notes, today, "SEC 공시",
-                 f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=10-&dateb=&owner=include&count=40",
+    return build(q, stock, notes, today, origin,
+                 src or f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=10-&dateb=&owner=include&count=40",
                  {"form": f["form"], "date": f["filed"], "accn": f.get("accn")} if f else None)
+
+
+def finnhub(sym, token):
+    """Finnhub가 옮겨 둔 10-Q·10-K 원문 숫자를 SEC companyfacts와 같은 모양으로 바꾼다.
+    손익표는 분기 3개월 값, 현금흐름표는 회계연도 누적 값, 10-K는 1년 값으로 보고 기간을 붙인다.
+    기간을 잘못 붙이면 누적 값 대조와 Tiingo 대조에서 걸린다."""
+    rows = []
+    for freq in ("quarterly", "annual"):
+        d = get(f"https://finnhub.io/api/v1/stock/financials-reported?symbol={sym.replace('.', '-')}&freq={freq}", {"X-Finnhub-Token": token})
+        rows += d.get("data") or []
+        time.sleep(1.1)  # 무료 요금제 분당 60번 아래로
+    rows = [r for r in rows if r.get("form") in FORMS and r.get("endDate")]
+    if not rows:
+        return None, None
+    ends = lambda f: sorted({r["endDate"][:10] for r in rows if r["form"].startswith(f)})
+    fy = ends("10-K")  # 회계연도 끝난 날들
+
+    def fy_start(end):
+        before = [e for e in fy if e < end]
+        if before:
+            return (date.fromisoformat(before[-1]) + timedelta(days=1)).isoformat()
+        nxt = [e for e in fy if e >= end]  # 처음 해는 다음 연차 보고서에서 1년을 거꾸로 센다
+        return (date.fromisoformat(nxt[0]) - timedelta(days=364)).isoformat() if nxt else None
+
+    allends = sorted({r["endDate"][:10] for r in rows})
+
+    def q_start(end):
+        """분기의 첫날: 바로 앞 보고 기간이 끝난 다음 날(약 3개월 앞일 때만)"""
+        before = [e for e in allends if e < end]
+        if before and 80 <= days(before[-1], end) <= 100:
+            return (date.fromisoformat(before[-1]) + timedelta(days=1)).isoformat()
+        return (date.fromisoformat(end) - timedelta(days=90)).isoformat()
+
+    facts, who = {"us-gaap": {}}, rows[0].get("symbol", sym)
+    for r in rows:
+        end, form, rep_ = r["endDate"][:10], r["form"], r.get("report") or {}
+        for part, items in rep_.items():
+            for x in items or []:
+                c, v = str(x.get("concept", "")), x.get("value")
+                if not c.startswith("us-gaap_") or not isinstance(v, (int, float)):
+                    continue
+                tag = c[8:]
+                row = {"end": end, "val": v, "form": form, "filed": (r.get("filedDate") or end)[:10], "accn": r.get("accessNumber")}
+                if part != "bs":
+                    st = fy_start(end) if (form.startswith("10-K") or part == "cf") else q_start(end)
+                    if not st:
+                        continue
+                    row["start"] = st
+                facts["us-gaap"].setdefault(tag, {"units": {"USD": []}})["units"]["USD"].append(row)
+    return facts, who
 
 
 # Tiingo 재무제표의 항목 이름. SEC를 받지 못할 때 쓰고, 둘 다 받으면 서로 대조한다
@@ -318,9 +368,12 @@ def main():
     prev_file = ROOT / "data" / "fundamentals.json"
     prev = json.loads(prev_file.read_text("utf-8")) if prev_file.exists() else {}
     skip = {k: v for k, v in prev.get("tiingo_skip", {}).items() if days(v, today) < 30}  # 무료 요금제가 주지 않는 종목은 30일 동안 묻지 않는다
+    fh, fh_show, sec_off = os.environ.get("FINNHUB_TOKEN"), True, False
     for s in names:
         c = cik.get(s)
-        if not c:
+        if sec_off and c:
+            comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["SEC 원문을 받지 못함(HTTP 403)"]}}
+        elif not c:
             comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["SEC 목록에 없음(외국 회사나 아직 등록 전인 회사)"]}}
         else:
           try:
@@ -337,8 +390,21 @@ def main():
           except Exception as e:  # 한 회사가 실패해도 나머지는 계속
             print("SEC 받기 실패:", s, err(e))
             code = getattr(e, "code", None)
+            sec_off = sec_off or code == 403  # 막혔으면 오늘은 SEC에 더 묻지 않는다
             comp[s] = {"ok": False, "check": {"grade": "fail", "notes": [f"SEC 원문을 받지 못함{f'(HTTP {code})' if code else ''}"]}}
           time.sleep(.2)  # SEC 요청 한도(초당 10번) 아래로
+        if not comp[s].get("ok") and fh:  # 두 번째 출처: Finnhub가 옮긴 공시 원문
+            try:
+                facts, _ = finnhub(s, fh)
+                if facts and facts["us-gaap"]:
+                    a = analyze(facts, c, today, "SEC 공시(Finnhub)", f"https://finnhub.io/api/v1/stock/financials-reported?symbol={s}")
+                    if a.get("ok") or not comp[s].get("ok"):
+                        comp[s] = a
+                    if fh_show:
+                        print("Finnhub 확인:", s, a.get("asof"), a.get("quarters"), a.get("growth", {}).get("rev_q"), a["check"])
+                        fh_show = False
+            except Exception as e:
+                print("Finnhub 받기 실패:", s, err(e))
         if not token or s in skip:
             keep(s, comp, prev, today)
             fin_fix(s, comp)
