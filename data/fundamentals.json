@@ -1,5 +1,5 @@
 {
- "made": "2026-12-24T05:05Z",
+ "made": "2026-12-24T17:18Z",
  "holdings": {
   "QQQ": "2026-12-04",
   "SPY": "2026-12-24",
@@ -1201,19 +1201,19 @@
    "capex_growth": 0.7025
   },
   "SPY": {
-   "listed": 0.4216,
-   "covered": 0.4045,
+   "listed": 0.422,
+   "covered": 0.405,
    "n": 12,
    "of": 13,
    "warn": [
     "AMZN",
     "LLY"
    ],
-   "rev_growth": 0.4352,
-   "op_margin": 0.3876,
-   "op_margin_prev": 0.3495,
-   "fcf_margin": 0.2066,
-   "capex_growth": 0.7389
+   "rev_growth": 0.4374,
+   "op_margin": 0.389,
+   "op_margin_prev": 0.3506,
+   "fcf_margin": 0.2081,
+   "capex_growth": 0.7417
   },
   "AIQ": {
    "listed": 0.4414,
@@ -1230,5 +1230,19 @@
    "capex_growth": 0.8624
   }
  },
- "tiingo_skip": {}
+ "tiingo_skip": {
+  "AMD": "2026-12-24",
+  "ANT": "2026-12-24",
+  "AVGO": "2026-12-24",
+  "BRK.B": "2026-12-24",
+  "COST": "2026-12-24",
+  "LLY": "2026-12-24",
+  "META": "2026-12-24",
+  "MU": "2026-12-24",
+  "NFLX": "2026-12-24",
+  "ORCL": "2026-12-24",
+  "PLTR": "2026-12-24",
+  "SPCX": "2026-12-24",
+  "TSLA": "2026-12-24"
+ }
 }
