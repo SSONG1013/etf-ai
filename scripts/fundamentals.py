@@ -431,7 +431,10 @@ def main():
                             tq, _, _ = tiingo(s, token)
                             a = analyze(facts, c, today, "SEC 공시(Finnhub)", f"https://finnhub.io/api/v1/stock/financials-reported?symbol={s}", s in FINANCE, tq)
                         except Exception as e:
-                            print("Tiingo로 빈 분기 채우기 실패:", s, err(e))
+                            msg = err(e)
+                            print("Tiingo로 빈 분기 채우기 실패:", s, msg)
+                            if "DOW 30" in msg:
+                                skip[s] = today
                     if not a.get("ok"):
                         print("Finnhub 검사 실패:", s, a["check"]["notes"])
                     if a.get("ok") or not comp[s].get("ok"):
@@ -452,12 +455,10 @@ def main():
                 shown = True
             alt = build(q, stock, [], today, "Tiingo 재무제표", f"https://www.tiingo.com/{s.lower()}/fundamentals", None) if q["rev"] else None
         except Exception as e:
-            alt = None
-            print("Tiingo 받기 실패:", s, err(e))
-            if "DOW 30" in err(e):
+            alt, msg = None, err(e)  # 응답 본문은 한 번만 읽을 수 있다
+            print("Tiingo 받기 실패:", s, msg)
+            if "DOW 30" in msg:
                 skip[s] = today
-            if comp[s].get("check") and "DOW 30" in err(e):
-                comp[s]["check"]["notes"].append("보조 출처(Tiingo 무료 요금제)는 다우 30 종목만 줌")
         a = comp[s]
         if a.get("ok") and alt and alt.get("ttm_rev") and a.get("asof") == alt.get("asof"):
             gap = abs(alt["ttm_rev"] / a["ttm_rev"] - 1)
