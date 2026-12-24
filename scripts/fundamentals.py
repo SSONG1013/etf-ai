@@ -247,9 +247,22 @@ def flags(a):
     return f
 
 
+def keep(s, comp, prev, today):
+    """오늘 받지 못했으면 열흘 안의 이전 계산 값을 쓴다. 좋은 자료를 실패로 덮어쓰지 않기 위해서다"""
+    old = prev.get("companies", {}).get(s)
+    if comp[s].get("ok") or not old or not old.get("ok") or not prev.get("made") or days(prev["made"][:10], today) > 10:
+        return
+    old = json.loads(json.dumps(old))
+    if not old.get("kept"):
+        old["kept"] = prev["made"][:10]
+        old["check"]["notes"].append(f"오늘 받지 못해 {prev['made'][5:7].lstrip('0')}월 {prev['made'][8:10].lstrip('0')}일에 계산한 값을 씀")
+        old["check"]["grade"] = "warn"
+    comp[s] = old
+
+
 def fin_fix(s, comp):
     a = comp.get(s, {})
-    if s in FINANCE and a.get("ok"):
+    if s in FINANCE and a.get("ok") and not a.get("kept"):
         a["cash"] = {k: None for k in a["cash"]}
         a["flags"] = [f for f in a["flags"] if f[0] not in ("번 돈보다 쓴 돈이 많음", "설비 투자 크게 늘림")]
         a["check"]["notes"].append("금융회사라 남는 현금과 설비 투자 비율은 계산하지 않음")
@@ -285,6 +298,9 @@ def main():
         print("SEC 종목 목록을 받지 못해 holdings.json의 번호를 씁니다:", repr(e)[:80])
     names = sorted({s for rows in hold["funds"].values() for s, _ in rows})
     comp, token, shown = {}, os.environ.get("TIINGO_TOKEN"), False
+    prev_file = ROOT / "data" / "fundamentals.json"
+    prev = json.loads(prev_file.read_text("utf-8")) if prev_file.exists() else {}
+    skip = {k: v for k, v in prev.get("tiingo_skip", {}).items() if days(v, today) < 30}  # 무료 요금제가 주지 않는 종목은 30일 동안 묻지 않는다
     for s in names:
         c = cik.get(s)
         if not c:
@@ -306,7 +322,8 @@ def main():
             code = getattr(e, "code", None)
             comp[s] = {"ok": False, "check": {"grade": "fail", "notes": [f"SEC 원문을 받지 못함{f'(HTTP {code})' if code else ''}"]}}
           time.sleep(.2)  # SEC 요청 한도(초당 10번) 아래로
-        if not token:
+        if not token or s in skip:
+            keep(s, comp, prev, today)
             fin_fix(s, comp)
             continue
         try:  # 두 번째 출처: SEC를 못 받았으면 대신 쓰고, 받았으면 최근 4개 분기 매출을 대조한다
@@ -318,6 +335,8 @@ def main():
         except Exception as e:
             alt = None
             print("Tiingo 받기 실패:", s, err(e))
+            if "DOW 30" in err(e):
+                skip[s] = today
             if comp[s].get("check") and "DOW 30" in err(e):
                 comp[s]["check"]["notes"].append("보조 출처(Tiingo 무료 요금제)는 다우 30 종목만 줌")
         a = comp[s]
@@ -331,11 +350,12 @@ def main():
             alt["check"]["notes"].insert(0, "SEC 원문을 받지 못해 Tiingo 자료로 계산함")
             alt["check"]["grade"] = "warn"
             comp[s] = alt
+        keep(s, comp, prev, today)
         fin_fix(s, comp)
     out = {"made": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "holdings": hold["asof"], "from": hold.get("from", {}), "names": hold.get("names", {}),
            "hold": {k: [s for s, _ in v] for k, v in hold["funds"].items()},
            "rules": {"stale_days": STALE, "odd_yoy": ODD, "accel": .03, "margin": .02, "capex": .3},
-           "companies": comp, "funds": blend(hold["funds"], comp)}
+           "companies": comp, "funds": blend(hold["funds"], comp), "tiingo_skip": skip}
     (ROOT / "data" / "fundamentals.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), "utf-8")
     ok = sum(c["ok"] for c in comp.values())
     print(f"완료: {ok}/{len(comp)}개 회사")
