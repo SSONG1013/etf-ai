@@ -55,7 +55,10 @@ def table(rows):
 
 def invesco():
     b = fetch("https://www.invesco.com/us/financial-products/etfs/holdings/main/holdings/0?audienceType=Investor&action=download&ticker=QQQ")
-    return table(list(csv.reader(io.StringIO(b.decode("utf-8-sig", "replace")))))
+    rows = table(list(csv.reader(io.StringIO(b.decode("utf-8-sig", "replace")))))
+    if not rows:
+        print("Invesco 파일 앞부분:", b[:300].decode("utf-8", "replace").replace("\n", " | "))
+    return rows
 
 
 def ssga():

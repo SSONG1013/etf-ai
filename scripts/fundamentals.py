@@ -43,8 +43,8 @@ ODD = (-.8, 5.0)  # 1년 전 대비 분기 매출 변화가 이 밖이면 '이�
 ALIAS = {"BRK.B": "BRK-B"}
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "identity"})
+def get(url, headers=None):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "identity", **(headers or {})})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read())
 
