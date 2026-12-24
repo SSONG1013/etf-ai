@@ -1,5 +1,5 @@
 {
- "made": "2026-12-24T04:04Z",
+ "made": "2026-12-24T04:06Z",
  "holdings": {
   "QQQ": "2026-12-04",
   "SPY": "2026-12-24",
@@ -92,13 +92,56 @@
  },
  "companies": {
   "AAPL": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-09-26",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.1506,
+    "rev_q": [
+     0.1565,
+     0.166,
+     0.1636,
+     0.1172
+    ],
+    "accel": -0.0464
+   },
+   "margin": {
+    "gross": 0.4879,
+    "op": 0.3301,
+    "net": 0.276,
+    "op_prev": 0.3197
+   },
+   "cash": {
+    "fcf_margin": 0.2841,
+    "capex_rev": 0.0189,
+    "capex_growth": -0.289,
+    "sbc_rev": 0.0288,
+    "rnd_rev": 0.0956
+   },
+   "safety": {
+    "net_cash_rev": -0.0915,
+    "debt_equity": 0.7147
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/aapl/fundamentals",
+   "filed": null,
+   "ttm_rev": 478834000000.0,
+   "flags": [
+    [
+     "성장 느려짐",
+     "down"
+    ],
+    [
+     "이익률 비슷",
+     "flat"
+    ]
+   ]
   },
   "AMD": {
    "ok": false,
@@ -110,13 +153,64 @@
    }
   },
   "AMZN": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-09-30",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.1535,
+    "rev_q": [
+     0.1363,
+     0.1661,
+     0.1962,
+     0.1209
+    ],
+    "accel": -0.0753
+   },
+   "margin": {
+    "gross": 0.5137,
+    "op": 0.1309,
+    "net": 0.169,
+    "op_prev": 0.1102
+   },
+   "cash": {
+    "fcf_margin": -0.0531,
+    "capex_rev": 0.2642,
+    "capex_growth": 0.8175,
+    "sbc_rev": 0.0249,
+    "rnd_rev": 0.1592
+   },
+   "safety": {
+    "net_cash_rev": -0.2711,
+    "debt_equity": 0.4432
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/amzn/fundamentals",
+   "filed": null,
+   "ttm_rev": 797455000000.0,
+   "flags": [
+    [
+     "성장 느려짐",
+     "down"
+    ],
+    [
+     "이익률 좋아짐",
+     "up"
+    ],
+    [
+     "설비 투자 크게 늘림",
+     "flat"
+    ],
+    [
+     "번 돈보다 쓴 돈이 많음",
+     "down"
+    ]
+   ]
   },
   "ANT": {
    "ok": false,
@@ -155,31 +249,172 @@
    }
   },
   "CSCO": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-10-24",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.1605,
+    "rev_q": [
+     0.0971,
+     0.1196,
+     0.1758,
+     0.2442
+    ],
+    "accel": 0.0684
+   },
+   "margin": {
+    "gross": 0.6407,
+    "op": 0.2629,
+    "net": 0.2234,
+    "op_prev": 0.2212
+   },
+   "cash": {
+    "fcf_margin": 0.2051,
+    "capex_rev": 0.0237,
+    "capex_growth": 0.5717,
+    "sbc_rev": 0.055,
+    "rnd_rev": 0.1432
+   },
+   "safety": {
+    "net_cash_rev": -0.3289,
+    "debt_equity": 0.5774
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/csco/fundamentals",
+   "filed": null,
+   "ttm_rev": 66959000000.0,
+   "flags": [
+    [
+     "성장 빨라짐",
+     "up"
+    ],
+    [
+     "이익률 좋아짐",
+     "up"
+    ],
+    [
+     "설비 투자 크게 늘림",
+     "flat"
+    ]
+   ]
   },
   "GOOGL": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-09-30",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.2221,
+    "rev_q": [
+     0.18,
+     0.2179,
+     0.2423,
+     0.2465
+    ],
+    "accel": 0.0042
+   },
+   "margin": {
+    "gross": 0.6086,
+    "op": 0.3332,
+    "net": 0.5003,
+    "op_prev": 0.3219
+   },
+   "cash": {
+    "fcf_margin": 0.0419,
+    "capex_rev": 0.3392,
+    "capex_growth": 1.0521,
+    "sbc_rev": 0.0645,
+    "rnd_rev": 0.1581
+   },
+   "safety": {
+    "net_cash_rev": -0.1817,
+    "debt_equity": 0.2095
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/googl/fundamentals",
+   "filed": null,
+   "ttm_rev": 471098000000.0,
+   "flags": [
+    [
+     "성장 속도 비슷",
+     "flat"
+    ],
+    [
+     "이익률 비슷",
+     "flat"
+    ],
+    [
+     "설비 투자 크게 늘림",
+     "flat"
+    ]
+   ]
   },
   "JPM": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-09-30",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.1323,
+    "rev_q": [
+     0.0708,
+     0.0999,
+     0.2769,
+     0.0807
+    ],
+    "accel": -0.1962
+   },
+   "margin": {
+    "gross": 1.0,
+    "op": 0.481,
+    "net": 0.3248,
+    "op_prev": 0.4737
+   },
+   "cash": {
+    "fcf_margin": -0.4143,
+    "capex_rev": 0.0,
+    "capex_growth": null,
+    "sbc_rev": 0.0,
+    "rnd_rev": 0.0
+   },
+   "safety": {
+    "net_cash_rev": -4.4726,
+    "debt_equity": 3.3163
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/jpm/fundamentals",
+   "filed": null,
+   "ttm_rev": 203153000000.0,
+   "flags": [
+    [
+     "성장 느려짐",
+     "down"
+    ],
+    [
+     "이익률 비슷",
+     "flat"
+    ],
+    [
+     "번 돈보다 쓴 돈이 많음",
+     "down"
+    ]
+   ]
   },
   "LLY": {
    "ok": false,
@@ -200,13 +435,60 @@
    }
   },
   "MSFT": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-09-30",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.1791,
+    "rev_q": [
+     0.1672,
+     0.183,
+     0.1775,
+     0.188
+    ],
+    "accel": 0.0105
+   },
+   "margin": {
+    "gross": 0.6766,
+    "op": 0.471,
+    "net": 0.4117,
+    "op_prev": 0.4627
+   },
+   "cash": {
+    "fcf_margin": 0.1731,
+    "capex_rev": 0.3923,
+    "capex_growth": 0.9692,
+    "sbc_rev": 0.0362,
+    "rnd_rev": 0.1052
+   },
+   "safety": {
+    "net_cash_rev": -0.1066,
+    "debt_equity": 0.1216
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/msft/fundamentals",
+   "filed": null,
+   "ttm_rev": 346445000000.0,
+   "flags": [
+    [
+     "성장 속도 비슷",
+     "flat"
+    ],
+    [
+     "이익률 비슷",
+     "flat"
+    ],
+    [
+     "설비 투자 크게 늘림",
+     "flat"
+    ]
+   ]
   },
   "MU": {
    "ok": false,
@@ -227,13 +509,60 @@
    }
   },
   "NVDA": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-10-25",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.9333,
+    "rev_q": [
+     0.7321,
+     0.8523,
+     1.0585,
+     1.0321
+    ],
+    "accel": -0.0264
+   },
+   "margin": {
+    "gross": 0.7492,
+    "op": 0.6608,
+    "net": 0.6253,
+    "op_prev": 0.5884
+   },
+   "cash": {
+    "fcf_margin": 0.4111,
+    "capex_rev": 0.028,
+    "capex_growth": 0.7378,
+    "sbc_rev": 0.0212,
+    "rnd_rev": 0.0728
+   },
+   "safety": {
+    "net_cash_rev": -0.025,
+    "debt_equity": 0.1431
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/nvda/fundamentals",
+   "filed": null,
+   "ttm_rev": 361807000000.0,
+   "flags": [
+    [
+     "성장 속도 비슷",
+     "flat"
+    ],
+    [
+     "이익률 좋아짐",
+     "up"
+    ],
+    [
+     "설비 투자 크게 늘림",
+     "flat"
+    ]
+   ]
   },
   "ORCL": {
    "ok": false,
@@ -272,51 +601,114 @@
    }
   },
   "WMT": {
-   "ok": false,
+   "ok": true,
+   "asof": "2026-10-31",
+   "quarters": 12,
+   "growth": {
+    "rev_ttm": 0.0599,
+    "rev_q": [
+     0.056,
+     0.0733,
+     0.0594,
+     0.052
+    ],
+    "accel": -0.0074
+   },
+   "margin": {
+    "gross": 0.2532,
+    "op": 0.0448,
+    "net": 0.028,
+    "op_prev": 0.0412
+   },
+   "cash": {
+    "fcf_margin": 0.0176,
+    "capex_rev": 0.0408,
+    "capex_growth": 0.1903,
+    "sbc_rev": 0.0,
+    "rnd_rev": 0.0
+   },
+   "safety": {
+    "net_cash_rev": -0.0909,
+    "debt_equity": 0.8097
+   },
    "check": {
-    "grade": "fail",
+    "grade": "warn",
     "notes": [
-     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+     "SEC 원문을 받지 못해 Tiingo 자료로 계산함: SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.or"
     ]
-   }
+   },
+   "origin": "Tiingo 재무제표",
+   "src": "https://www.tiingo.com/wmt/fundamentals",
+   "filed": null,
+   "ttm_rev": 745179000000.0,
+   "flags": [
+    [
+     "성장 속도 비슷",
+     "flat"
+    ],
+    [
+     "이익률 비슷",
+     "flat"
+    ]
+   ]
   }
  },
  "funds": {
   "QQQ": {
    "listed": 0.5511,
-   "covered": 0,
-   "n": 0,
+   "covered": 0.3327,
+   "n": 6,
    "of": 13,
-   "warn": [],
-   "rev_growth": null,
-   "op_margin": null,
-   "op_margin_prev": null,
-   "fcf_margin": null,
-   "capex_growth": null
+   "warn": [
+    "AAPL",
+    "NVDA",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "WMT"
+   ],
+   "rev_growth": 0.2947,
+   "op_margin": 0.3587,
+   "op_margin_prev": 0.3369,
+   "fcf_margin": 0.1755,
+   "capex_growth": 0.5262
   },
   "SPY": {
    "listed": 0.4216,
-   "covered": 0,
-   "n": 0,
+   "covered": 0.2888,
+   "n": 6,
    "of": 13,
-   "warn": [],
-   "rev_growth": null,
-   "op_margin": null,
-   "op_margin_prev": null,
-   "fcf_margin": null,
-   "capex_growth": null
+   "warn": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "JPM"
+   ],
+   "rev_growth": 0.3075,
+   "op_margin": 0.3935,
+   "op_margin_prev": 0.3709,
+   "fcf_margin": 0.1639,
+   "capex_growth": 0.5581
   },
   "AIQ": {
    "listed": 0.4414,
-   "covered": 0,
-   "n": 0,
+   "covered": 0.1585,
+   "n": 5,
    "of": 13,
-   "warn": [],
-   "rev_growth": null,
-   "op_margin": null,
-   "op_margin_prev": null,
-   "fcf_margin": null,
-   "capex_growth": null
+   "warn": [
+    "MSFT",
+    "AMZN",
+    "CSCO",
+    "AAPL",
+    "GOOGL"
+   ],
+   "rev_growth": 0.1714,
+   "op_margin": 0.3051,
+   "op_margin_prev": 0.2862,
+   "fcf_margin": 0.1316,
+   "capex_growth": 0.6241
   }
  }
 }
