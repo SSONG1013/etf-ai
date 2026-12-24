@@ -224,20 +224,30 @@ def blend(funds, comp):
 def main():
     hold = json.loads((ROOT / "data" / "holdings.json").read_text("utf-8"))
     today = datetime.now(timezone.utc).date().isoformat()
-    cik = {v["ticker"]: str(v["cik_str"]).zfill(10) for v in get("https://www.sec.gov/files/company_tickers.json").values()}
+    cik = {k: str(v).zfill(10) for k, v in hold.get("cik", {}).items()}
+    try:  # SEC 종목 목록으로 빠진 번호를 채운다. 받지 못하면 holdings.json의 번호만 쓴다
+        for v in get("https://www.sec.gov/files/company_tickers.json").values():
+            cik.setdefault(next((k for k, a in ALIAS.items() if a == v["ticker"]), v["ticker"]), str(v["cik_str"]).zfill(10))
+    except Exception as e:
+        print("SEC 종목 목록을 받지 못해 holdings.json의 번호를 씁니다:", repr(e)[:80])
     names = sorted({s for rows in hold["funds"].values() for s, _ in rows})
     comp = {}
     for s in names:
-        c = cik.get(ALIAS.get(s, s))
+        c = cik.get(s)
         if not c:
             comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["SEC 목록에 없음(외국 회사나 아직 등록 전인 회사)"]}}
             continue
         try:
-            facts = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{c}.json")["facts"]
-            if "us-gaap" not in facts:
+            doc = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{c}.json")
+            facts, who = doc["facts"], doc.get("entityName", "")
+            want = hold.get("entity", {}).get(s)
+            if want and want not in who.lower():  # 번호가 다른 회사를 가리키면 쓰지 않는다
+                comp[s] = {"ok": False, "check": {"grade": "fail", "notes": [f"SEC 번호의 회사 이름({who})이 예상과 다름"]}}
+            elif "us-gaap" not in facts:
                 comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["미국 회계 기준(US GAAP) 자료가 없음. 외국 회사는 20-F로 다르게 보고함"]}}
             else:
                 comp[s] = analyze(facts, c, today)
+                comp[s]["entity"] = who
         except Exception as e:  # 한 회사가 실패해도 나머지는 계속
             comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["받기 실패: " + repr(e)[:100]]}}
         time.sleep(.2)  # SEC 요청 한도(초당 10번) 아래로
