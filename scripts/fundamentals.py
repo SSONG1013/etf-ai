@@ -166,13 +166,29 @@ def latest_filing(facts):
     return best
 
 
-def analyze(facts, cik, today, origin="SEC 공시", src=None, fin=False):
-    """SEC 형식 자료로 분석(SEC에서 직접 받았거나 Finnhub가 옮긴 공시)"""
+def fill(q, more):
+    """비어 있는 분기만 다른 출처 값으로 채운다. 끝난 날이 5일 안이면 같은 분기로 본다. (채운 분기 수)"""
+    n = 0
+    for k, rows in more.items():
+        have = q.get(k, [])
+        add = [(e, v) for e, v in rows if not any(abs(days(e, h)) <= 5 for h, _ in have)]
+        if add and have:
+            q[k] = sorted(have + add)
+            n += len(add) if k == "rev" else 0
+    return n
+
+
+def analyze(facts, cik, today, origin="SEC 공시", src=None, fin=False, extra=None):
+    """SEC 형식 자료로 분석(SEC에서 직접 받았거나 Finnhub가 옮긴 공시). extra는 빈 분기를 채울 다른 출처의 분기 값"""
     q, notes = {}, []
     for k, v in TAGS.items():
         q[k], n = quarters(facts, FIN_TAGS.get(k, v) if fin else v)
         if k == "rev":
             notes += n
+    if extra:
+        n = fill(q, extra)
+        if n:
+            notes.append(f"공시에서 빠진 분기 {n}개를 Tiingo 값으로 채움")
     stock = {k: point(facts, v)[1] for k, v in STOCK.items()}
     f = latest_filing(facts)
     return build(q, stock, notes, today, origin,
@@ -410,6 +426,12 @@ def main():
                 facts, _ = finnhub(s, fh)
                 if facts and facts["us-gaap"]:
                     a = analyze(facts, c, today, "SEC 공시(Finnhub)", f"https://finnhub.io/api/v1/stock/financials-reported?symbol={s}", s in FINANCE)
+                    if not a.get("ok") and any("빠진 분기" in n for n in a["check"]["notes"]) and token and s not in skip:
+                        try:  # 빠진 분기만 Tiingo로 채워 다시 계산한다
+                            tq, _, _ = tiingo(s, token)
+                            a = analyze(facts, c, today, "SEC 공시(Finnhub)", f"https://finnhub.io/api/v1/stock/financials-reported?symbol={s}", s in FINANCE, tq)
+                        except Exception as e:
+                            print("Tiingo로 빈 분기 채우기 실패:", s, err(e))
                     if not a.get("ok"):
                         print("Finnhub 검사 실패:", s, a["check"]["notes"])
                     if a.get("ok") or not comp[s].get("ok"):
