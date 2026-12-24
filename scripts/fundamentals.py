@@ -250,7 +250,7 @@ def flags(a):
 def keep(s, comp, prev, today):
     """오늘 받지 못했으면 열흘 안의 이전 계산 값을 쓴다. 좋은 자료를 실패로 덮어쓰지 않기 위해서다"""
     old = prev.get("companies", {}).get(s)
-    if comp[s].get("ok") or not old or not old.get("ok") or not prev.get("made") or days(prev["made"][:10], today) > 10:
+    if comp[s].get("ok") or not old or not old.get("ok") or not prev.get("made") or days(old.get("kept") or prev["made"][:10], today) > 10:
         return
     old = json.loads(json.dumps(old))
     if not old.get("kept"):
