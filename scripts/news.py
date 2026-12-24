@@ -6,6 +6,8 @@ import math
 from datetime import date
 from pathlib import Path
 
+from sources import trust
+
 CAP = {"21": 8, "126": 8, "252": 6, "378": 5, "504": 4}   # 기사가 움직일 수 있는 최대 폭(%p)
 AI = {"21": 4, "126": 3, "252": 2, "378": 2, "504": 2}    # 차트 등 기사 밖의 근거로 AI가 움직일 수 있는 폭(%p)
 REACH = {  # 지속 기간별로 각 전망에 미치는 비중, 반감기(일)
@@ -49,7 +51,7 @@ def effect(t, news, sym, h, made):
             continue
         w, half = REACH[x["r"]]
         age = max(0, (date.fromisoformat(made[:10]) - date.fromisoformat(x["d"])).days)
-        v = abs(x["z"]) * g * (1 if h == "open" else w[h] * .5 ** (age / half))
+        v = abs(x["z"]) * g * trust(x) * (1 if h == "open" else w[h] * .5 ** (age / half))  # 출처가 약하면 절반
         if v > 0:
             raw.append((v, x["id"], 1 if x["z"] > 0 else -1, x["h"]))
     raw.sort(key=lambda r: (-r[0], r[1]))

@@ -2,7 +2,7 @@
 const RAW = 'https://raw.githubusercontent.com/SSONG1013/etf-ai/main/', ORDER = ['QQQ', 'SPY', 'AIQ'];
 const NAME = {QQQ: '나스닥 100', SPY: 'S&P 500', AIQ: '인공지능·빅데이터'};
 const HZ = [['21', '1개월'], ['126', '6개월'], ['252', '1년'], ['378', '1년 6개월'], ['504', '2년']];
-const TABS = [['now', '지금'], ['news', '뉴스'], ['look', '전망'], ['chart', '차트'], ['inv', '투자']];
+const TABS = [['now', '지금'], ['news', '뉴스'], ['look', '전망'], ['chart', '차트'], ['fin', '실적'], ['inv', '투자']];
 const LEAN = {up: '평소보다 강함', flat: '평소 수준', down: '평소보다 약함'}, ENV = {good: '우호', mid: '중립', caution: '주의'}, EF = {plus: ['좋은 영향', 'up'], minus: ['나쁜 영향', 'dn'], mixed: ['엇갈림', '']};
 const $ = s => document.querySelector(s);
 const el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.flat(Infinity).filter(x => x != null && x !== false)); return e; };
@@ -32,7 +32,7 @@ function link(ids, T) {
   });
   return {list, by: b => (b || []).filter(([i]) => at.has(i)).map(([i, v]) => [at.get(i), v])};
 }
-function join(L, M, W, T) {
+function join(L, M, W, T, F) {
   if (!L?.funds || !M?.funds) throw new Error('자료 오류');
   if (L.ids) { const k = link(L.ids, T); L.market.news = k.list; for (const s in L.funds) for (const h in L.funds[s].outlook.h) L.funds[s].outlook.h[h].by = k.by(L.funds[s].outlook.h[h].by); }
   if (W && W.date === L.date && W.made > L.made) {
@@ -40,13 +40,13 @@ function join(L, M, W, T) {
     L.dawn = W; L.market = {summary: W.summary, news: W.news, view: W.view};
     for (const s in W.up) for (const h in W.up[s]) if (L.funds[s]?.outlook.h[h]) Object.assign(L.funds[s].outlook.h[h], W.up[s][h]);
   }
-  return {L, M, T: T?.themes ? T : null};
+  return {L, M, T: T?.themes ? T : null, F: F?.companies ? F : null};
 }
 async function load() {
   if (busy) return;
   busy = true; $('#sync').disabled = true;
   try {
-    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json', 'analysis/themes.json'].map(p => get(p)));
+    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json', 'analysis/themes.json', 'data/fundamentals.json'].map(p => get(p)));
     const keep = JSON.stringify(r); last = Date.now();
     if (keep === raw && D && !D.off) { busy = false; $('#sync').disabled = false; return; } // 바뀐 것이 없으면 읽던 화면을 그대로 둔다
     D = join(...r); D.off = false; raw = keep; mem.set('data', keep);
@@ -272,7 +272,7 @@ const tbadge = (v, none) => t('span', tone(v, none)[0], 'jd ' + tone(v, none)[1]
 const eff = (x, h) => { const i = D.L.market.news.findIndex(n => n.id === x.id); return i < 0 ? null : (D.L.funds[sym].outlook.h[h].by || []).find(b => b[0] === i)?.[1] || 0; };
 const efft = v => v == null ? '다음 분석부터 반영' : v ? sg(v, 1) + '%p' : '거의 없음';
 const item = (x, tag, rel) => el('details', {className: 'it'}, el('summary', {}, el('span', {}, el('small', {}, t('b', x.z > 0 ? '좋은 소식' : x.z < 0 ? '나쁜 소식' : '엇갈림', dir(x.z)), `${tag ? ' · ' + tag : ''} · ${md(x.d)}`), t('b', x.t, 'tt'), el('small', {}, `${sym} 1개월 전망에 준 영향 `, t('b', efft(eff(x, '21')), 'num ' + dir(eff(x, '21') || 0))))),
-  el('dl', {}, [['무슨 일인가요?', x.x], ['왜 중요한가요?', x.w], rel && [`${sym}와 무슨 관계인가요?`, rel], ['앞으로 무엇을 확인하면 되나요?', x.c], ['어려운 말 풀이', x.g]].filter(Boolean).map(([q, a]) => [t('dt', q), t('dd', a)]), t('dt', '전망에 준 영향'), t('dd', `1개월 ${efft(eff(x, '21'))}, 6개월 ${efft(eff(x, '126'))}, 1년 ${efft(eff(x, '252'))}`), t('dt', '원문'), el('dd', {}, /^https:\/\//.test(x.u) ? el('a', {href: x.u, target: '_blank', rel: 'noopener noreferrer'}, x.s + '에서 보기') : x.s)));
+  el('dl', {}, [['무슨 일인가요?', x.x], ['왜 중요한가요?', x.w], rel && [`${sym}와 무슨 관계인가요?`, rel], ['앞으로 무엇을 확인하면 되나요?', x.c], ['어려운 말 풀이', x.g]].filter(Boolean).map(([q, a]) => [t('dt', q), t('dd', a)]), t('dt', '전망에 준 영향'), t('dd', `1개월 ${efft(eff(x, '21'))}, 6개월 ${efft(eff(x, '126'))}, 1년 ${efft(eff(x, '252'))}`), t('dt', '원문'), el('dd', {}, /^https:\/\//.test(x.u) ? el('a', {href: x.u, target: '_blank', rel: 'noopener noreferrer'}, x.s + '에서 보기') : x.s, x.q ? t('small', ` · ${SRC[x.q][0]}${x.u2 ? ', 다른 매체로 확인' : ''}${x.unc ? ', 확인되지 않은 보도' : ''}`, SRC[x.q][1]) : null, x.u2 ? [el('br'), el('a', {href: x.u2, target: '_blank', rel: 'noopener noreferrer'}, (x.s2 || '다른 매체') + '에서 확인')] : null)));
 /* 긴 목록은 5개씩 펼친다 */
 const list = (k, a, f) => { const n = more[k] || 5; return [a.slice(0, n).map(f), a.length > n && el('button', {className: 'more', onclick: () => { more[k] = n + 10; draw(); }}, `${a.length - n}건 더 보기`)]; };
 const seg2 = (id, o, v, f) => el('div', {className: 'seg ' + id, role: 'group'}, o.map(([k, l]) => el('button', {ariaPressed: String(v === k), onclick: () => { f(k); more = {}; draw(); }}, l)));
@@ -302,7 +302,25 @@ function news() {
       ...['5', '21', '252'].map((h, i) => { const x = D.M.fan?.funds[sym]?.[h]; return row(`앞으로의 범위 (${['1주', '1개월', '1년'][i]})`, x?.n ? `${x.n}건, 적중 ${(x.in80 * 100).toFixed(0)}%` : '채점 대기'); }),
       row('개장 예측', o?.n ? `${o.days}번, 폭 적중 ${(o.hit * 100).toFixed(0)}%` : '채점 대기'), t('p', '첫 채점은 첫 분석 뒤 약 한 달이 지나면 나옵니다.', 'mut'))];
 }
-const PAGE = {now, look, chart, inv, news};
+/* 실적: SEC 공시로 계산한 주요 종목 재무제표. 검사를 통과한 회사만 평균에 넣는다 */
+const SRC = {1: ['원자료', 'up'], 2: ['주요 언론', ''], 3: ['기타 출처', 'dn']}, CHK = {ok: ['검사 통과', 'up'], warn: ['확인 필요', ''], fail: ['계산 못 함', 'dn']};
+function fin() {
+  const F = D.F, base = sym === 'SPY' ? 'SPY' : sym === 'AIQ' ? 'AIQ' : 'QQQ';
+  if (!F) return [sec('', t('h2', '주요 종목 실적'), t('p', '재무제표 자료를 아직 받지 못했습니다. 매주 일요일에 새로 계산합니다.', 'mut'))];
+  const f = F.funds[base], nm = s => F.names?.[s] || s;
+  const list = Object.entries(F.companies).filter(([s]) => (F.hold?.[base] || []).includes(s)).sort((a, b) => F.hold[base].indexOf(a[0]) - F.hold[base].indexOf(b[0]));
+  const k = (l, v, p) => el('div', {className: 'kpi'}, t('small', l), t('b', pc(v, 0), 'num ' + (p ? dir(v) : '')));
+  return [sec('', t('h2', `${sym} 주요 종목 실적`), t('p', `상위 ${f.of}개 회사(${sym}의 약 ${Math.round(f.listed * 100)}%) 가운데 검사를 통과한 ${f.n}개(약 ${Math.round(f.covered * 100)}%)의 비중 평균입니다. 최근 4개 분기 합을 1년 전과 견줬습니다.`, 'mut'),
+      el('div', {className: 'kpis'}, k('매출 성장', f.rev_growth, true), k('영업이익률', f.op_margin), k('남는 현금 비율', f.fcf_margin), k('설비 투자 증가', f.capex_growth)),
+      f.op_margin != null && f.op_margin_prev != null ? t('p', `영업이익률은 1년 전 ${pc(f.op_margin_prev, 0)}에서 ${pc(f.op_margin, 0)}가 됐습니다.`, 'mut') : null),
+    sec('', t('h2', '회사별'), list.map(([s, c]) => el('details', {className: 'it'}, el('summary', {}, el('span', {}, el('small', {}, t('b', CHK[c.check.grade][0], CHK[c.check.grade][1]), c.asof ? ` · ${md(c.asof)} 분기까지` : ''), t('b', nm(s), 'tt'),
+        c.ok ? el('small', {}, `매출 ${pc(c.growth.rev_ttm, 0)} · 영업이익률 ${pc(c.margin.op, 0)} · 남는 현금 ${pc(c.cash.fcf_margin, 0)}`) : null, c.flags?.length ? el('small', {}, c.flags.map(x => t('b', x[0] + ' ', x[1] === 'up' ? 'up' : x[1] === 'down' ? 'dn' : ''))) : null)),
+      el('dl', {}, c.ok ? [t('dt', '최근 4개 분기의 1년 전 대비 매출'), t('dd', c.growth.rev_q.map(v => pc(v, 0)).join(' → ')), t('dt', '설비 투자 / 매출'), t('dd', pc(c.cash.capex_rev, 0)), t('dt', '연구개발비 / 매출'), t('dd', pc(c.cash.rnd_rev, 0))] : null,
+        t('dt', '자료 검사'), t('dd', c.check.notes.length ? c.check.notes.join(' / ') : '누적 값 대조, 신선도, 이상치 검사를 모두 통과했습니다.'),
+        c.src ? [t('dt', '원문'), el('dd', {}, el('a', {href: c.src, target: '_blank', rel: 'noopener noreferrer'}, `SEC 공시${c.filed ? ` (${c.filed.form}, ${md(c.filed.date)} 접수)` : ''}에서 보기`))] : null))),
+      t('p', `회사가 SEC에 낸 10-Q·10-K 숫자로 ${kst(F.made)}에 계산했습니다. 외국 회사와 새로 상장한 회사는 1년 전과 견줄 자료가 없어 평균에서 뺐습니다. 보유 비중은 ${md(F.holdings[base])} 기준입니다.`, 'mut'))];
+}
+const PAGE = {now, look, chart, fin, inv, news};
 function pick(s) { sym = s; mem.set('sym', s); draw(); }
 function draw() {
   const keep = scrollY;

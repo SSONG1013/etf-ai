@@ -9,11 +9,23 @@ from pathlib import Path
 
 import market_day
 import news as N
+import sources
 from check import ORDERS, PRICE
 
 FILE = Path(__file__).resolve().parent.parent / "analysis" / "themes.json"
 SINCE, MOST = "2026-10-01", 15
 TEXT = {"t": (10, 70), "x": (15, 260), "w": (15, 220), "c": (5, 120), "g": (8, 120), "s": (2, 40)}
+
+
+def grams(s):
+    s = re.sub(r"\s+", "", s or "")
+    return {s[i:i + 2] for i in range(len(s) - 1)}
+
+
+def similar(a, b):
+    """제목 두 개가 얼마나 겹치는지(0~1). 글자 두 개씩 묶어 견준다"""
+    x, y = grams(a), grams(b)
+    return len(x & y) / len(x | y) if x and y else 0
 
 
 def merge(draft, old, now, last):
@@ -48,6 +60,19 @@ def merge(draft, old, now, last):
             err.append(f"news[{i}].d: 2026-12-17 같은 날짜")
         if not re.match(r"^https://[^\s]+$", str(x.get("u"))):
             err.append(f"news[{i}].u: https 주소")
+        if x.get("u2") is not None and (not re.match(r"^https://[^\s]+$", str(x["u2"])) or sources.host(x["u2"]) == sources.host(x.get("u"))):
+            err.append(f"news[{i}].u2: 다른 매체의 https 주소(같은 사건을 따로 확인한 기사)")
+        if x.get("unc") not in (None, True):
+            err.append(f"news[{i}].unc: 확인되지 않은 보도면 true, 아니면 빼기")
+        if not x.get("follow"):  # 같은 산업, 가까운 날짜, 비슷한 제목이면 같은 사건을 또 실은 것으로 본다
+            for y in old["news"] + news[:i]:
+                try:
+                    near = abs((date.fromisoformat(x["d"]) - date.fromisoformat(y["d"])).days) <= 3
+                except (KeyError, TypeError, ValueError):
+                    near = False
+                if y.get("h") == x.get("h") and near and similar(x.get("t"), y.get("t")) >= .45:
+                    err.append(f"news[{i}]: 같은 사건 중복 의심({y.get('id', '초안')}번 '{y.get('t')}'). 새 사실이 있는 후속 소식이면 follow: true")
+                    break
         if (x.get("u"), x.get("t")) in have:
             err.append(f"news[{i}]: 이미 실린 기사")
         have.add((x.get("u"), x.get("t")))
@@ -58,8 +83,8 @@ def merge(draft, old, now, last):
             err.append(f"sum.{k}: 없는 테마")
         else:
             new["themes"][ids.index(k)]["sum"] = v
-    keep, top = ("h", "d", "z", "r", "t", "x", "w", "c", "g", "s", "u"), max((x["id"] for x in old["news"]), default=0)
-    add = [{"id": top + i + 1, **{k: x.get(k) for k in keep}, **({"a": last} if x.get("after") else {})} for i, x in enumerate(news)]
+    keep, top = ("h", "d", "z", "r", "t", "x", "w", "c", "g", "s", "u", "u2", "s2", "unc", "follow"), max((x["id"] for x in old["news"]), default=0)
+    add = [{"id": top + i + 1, **{k: x[k] for k in keep if x.get(k) is not None}, "q": sources.tier(x.get("u")), **({"a": last} if x.get("after") else {})} for i, x in enumerate(news)]
     new["news"] = sorted(add + old["news"], key=lambda x: str(x["d"]), reverse=True)
     new["made"] = now.strftime("%Y-%m-%dT%H:%MZ")
     return new, err, len(news)
@@ -72,3 +97,6 @@ if __name__ == "__main__":
         sys.exit("\n".join(err))
     FILE.write_text(json.dumps(new, ensure_ascii=False, indent=1), "utf-8")
     print(f"통과: 새 기사 {n}개, 모두 {len(new['news'])}개")
+    top = max(x["id"] for x in new["news"])
+    for x in sorted((y for y in new["news"] if y["id"] > top - n), key=lambda y: y["id"]):
+        print(f" {x['id']}번 출처 {sources.NAME[x['q']]}{' + 다른 출처 확인' if x.get('u2') else ''}{' · 확인되지 않은 보도' if x.get('unc') else ''} -> 기사 조정 {N.trust(x):.0%}")
