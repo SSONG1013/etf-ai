@@ -302,7 +302,9 @@ def main():
                 comp[s] = analyze(facts, c, today)
                 comp[s]["entity"] = who
           except Exception as e:  # 한 회사가 실패해도 나머지는 계속
-            comp[s] = {"ok": False, "check": {"grade": "fail", "notes": ["SEC 받기 실패: " + err(e)]}}
+            print("SEC 받기 실패:", s, err(e))
+            code = getattr(e, "code", None)
+            comp[s] = {"ok": False, "check": {"grade": "fail", "notes": [f"SEC 원문을 받지 못함{f'(HTTP {code})' if code else ''}"]}}
           time.sleep(.2)  # SEC 요청 한도(초당 10번) 아래로
         if not token:
             fin_fix(s, comp)
@@ -316,6 +318,8 @@ def main():
         except Exception as e:
             alt = None
             print("Tiingo 받기 실패:", s, err(e))
+            if comp[s].get("check") and "DOW 30" in err(e):
+                comp[s]["check"]["notes"].append("보조 출처(Tiingo 무료 요금제)는 다우 30 종목만 줌")
         a = comp[s]
         if a.get("ok") and alt and alt.get("ttm_rev") and a.get("asof") == alt.get("asof"):
             gap = abs(alt["ttm_rev"] / a["ttm_rev"] - 1)
@@ -324,7 +328,7 @@ def main():
                 a["check"]["notes"].append(f"다른 출처(Tiingo)와 최근 4개 분기 매출이 {gap:.1%} 다름")
                 a["check"]["grade"] = "warn" if a["check"]["grade"] == "ok" else a["check"]["grade"]
         elif not a.get("ok") and alt and alt.get("ok"):
-            alt["check"]["notes"].insert(0, "SEC 원문을 받지 못해 Tiingo 자료로 계산함: " + "; ".join(a["check"]["notes"])[:120])
+            alt["check"]["notes"].insert(0, "SEC 원문을 받지 못해 Tiingo 자료로 계산함")
             alt["check"]["grade"] = "warn"
             comp[s] = alt
         fin_fix(s, comp)
