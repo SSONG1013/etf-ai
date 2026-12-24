@@ -15,7 +15,9 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-UA = os.environ.get("SEC_UA") or "etf-ai research github.com/SSONG1013/etf-ai"
+# SEC는 연락처(메일)가 든 User-Agent를 요구한다. 저장소 비밀값 SEC_UA("이름 메일주소")가 없으면 저장소 주인의 GitHub 주소를 쓴다
+OWNER = os.environ.get("GITHUB_REPOSITORY_OWNER", "SSONG1013")
+UA = os.environ.get("SEC_UA") or f"etf-ai {OWNER}@users.noreply.github.com"
 
 # 같은 항목이라도 회사와 연도마다 쓰는 태그가 달라, 기간마다 앞의 태그부터 찾아 합친다
 TAGS = {
