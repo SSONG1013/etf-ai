@@ -1,0 +1,322 @@
+{
+ "made": "2026-12-24T04:04Z",
+ "holdings": {
+  "QQQ": "2026-12-04",
+  "SPY": "2026-12-24",
+  "AIQ": "2026-12-24"
+ },
+ "from": {
+  "SPY": "State Street",
+  "AIQ": "Global X"
+ },
+ "names": {
+  "AAPL": "애플",
+  "NVDA": "엔비디아",
+  "MSFT": "마이크로소프트",
+  "AMZN": "아마존",
+  "MU": "마이크론",
+  "TSLA": "테슬라",
+  "AMD": "AMD",
+  "META": "메타",
+  "WMT": "월마트",
+  "GOOGL": "알파벳(구글)",
+  "SPCX": "스페이스X",
+  "AVGO": "브로드컴",
+  "COST": "코스트코",
+  "LLY": "일라이릴리",
+  "BRK.B": "버크셔 해서웨이",
+  "JPM": "JP모건",
+  "PLTR": "팔란티어",
+  "ANT": "앤트로픽",
+  "CSCO": "시스코",
+  "NFLX": "넷플릭스",
+  "ORCL": "오라클",
+  "TSM": "TSMC"
+ },
+ "hold": {
+  "QQQ": [
+   "AAPL",
+   "NVDA",
+   "MSFT",
+   "GOOGL",
+   "AMZN",
+   "MU",
+   "TSLA",
+   "AMD",
+   "META",
+   "WMT",
+   "SPCX",
+   "AVGO",
+   "COST"
+  ],
+  "SPY": [
+   "AAPL",
+   "MSFT",
+   "NVDA",
+   "GOOGL",
+   "AMZN",
+   "AVGO",
+   "META",
+   "TSLA",
+   "BRK.B",
+   "LLY",
+   "MU",
+   "JPM",
+   "AMD"
+  ],
+  "AIQ": [
+   "PLTR",
+   "ANT",
+   "SPCX",
+   "TSLA",
+   "MSFT",
+   "META",
+   "AMZN",
+   "CSCO",
+   "AAPL",
+   "AVGO",
+   "ORCL",
+   "NFLX",
+   "GOOGL"
+  ]
+ },
+ "rules": {
+  "stale_days": 135,
+  "odd_yoy": [
+   -0.8,
+   5.0
+  ],
+  "accel": 0.03,
+  "margin": 0.02,
+  "capex": 0.3
+ },
+ "companies": {
+  "AAPL": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "AMD": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "AMZN": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "ANT": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 목록에 없음(외국 회사나 아직 등록 전인 회사)"
+    ]
+   }
+  },
+  "AVGO": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "BRK.B": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "COST": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "CSCO": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "GOOGL": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "JPM": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "LLY": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "META": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "MSFT": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "MU": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "NFLX": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "NVDA": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "ORCL": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "PLTR": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "SPCX": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 목록에 없음(외국 회사나 아직 등록 전인 회사)"
+    ]
+   }
+  },
+  "TSLA": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  },
+  "WMT": {
+   "ok": false,
+   "check": {
+    "grade": "fail",
+    "notes": [
+     "SEC 받기 실패: <HTTPError 403: 'Forbidden'> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xh"
+    ]
+   }
+  }
+ },
+ "funds": {
+  "QQQ": {
+   "listed": 0.5511,
+   "covered": 0,
+   "n": 0,
+   "of": 13,
+   "warn": [],
+   "rev_growth": null,
+   "op_margin": null,
+   "op_margin_prev": null,
+   "fcf_margin": null,
+   "capex_growth": null
+  },
+  "SPY": {
+   "listed": 0.4216,
+   "covered": 0,
+   "n": 0,
+   "of": 13,
+   "warn": [],
+   "rev_growth": null,
+   "op_margin": null,
+   "op_margin_prev": null,
+   "fcf_margin": null,
+   "capex_growth": null
+  },
+  "AIQ": {
+   "listed": 0.4414,
+   "covered": 0,
+   "n": 0,
+   "of": 13,
+   "warn": [],
+   "rev_growth": null,
+   "op_margin": null,
+   "op_margin_prev": null,
+   "fcf_margin": null,
+   "capex_growth": null
+  }
+ }
+}
