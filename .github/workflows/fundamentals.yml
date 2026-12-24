@@ -18,7 +18,7 @@ jobs:
         run: python3 scripts/holdings.py
       - name: SEC 공시(없으면 Tiingo)로 주요 종목 재무제표 계산
         env:
-          SEC_UA: ${{ secrets.SEC_UA }}
+          SEC_UA: ${{ secrets.SEC_UA || 'etf-ai okmyway4@naver.com' }}
           TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
         run: python3 scripts/fundamentals.py
       - name: 저장
