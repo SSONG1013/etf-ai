@@ -1,9 +1,9 @@
 {
- "made": "2026-12-24T17:18Z",
+ "made": "2026-12-25T17:15Z",
  "holdings": {
   "QQQ": "2026-12-04",
-  "SPY": "2026-12-24",
-  "AIQ": "2026-12-24"
+  "SPY": "2026-12-25",
+  "AIQ": "2026-12-25"
  },
  "from": {
   "SPY": "State Street",
@@ -71,8 +71,8 @@
    "TSLA",
    "MSFT",
    "META",
-   "AMZN",
    "CSCO",
+   "AMZN",
    "AAPL",
    "AVGO",
    "ORCL",
@@ -1216,18 +1216,18 @@
    "capex_growth": 0.7417
   },
   "AIQ": {
-   "listed": 0.4414,
-   "covered": 0.3614,
+   "listed": 0.4423,
+   "covered": 0.3618,
    "n": 11,
    "of": 13,
    "warn": [
     "AMZN"
    ],
-   "rev_growth": 0.3128,
-   "op_margin": 0.3205,
-   "op_margin_prev": 0.2785,
-   "fcf_margin": 0.1544,
-   "capex_growth": 0.8624
+   "rev_growth": 0.312,
+   "op_margin": 0.3206,
+   "op_margin_prev": 0.2788,
+   "fcf_margin": 0.1536,
+   "capex_growth": 0.8615
   }
  },
  "tiingo_skip": {
