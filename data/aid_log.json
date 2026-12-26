@@ -47,5 +47,12 @@
   "TQQQ": "mid",
   "SPY": "mid",
   "AIQ": "sell"
+ },
+ "2026-12-25": {
+  "QQQ": "buy",
+  "QLD": "buy",
+  "TQQQ": "mid",
+  "SPY": "mid",
+  "AIQ": "sell"
  }
 }
