@@ -107,3 +107,8 @@ button.ec{display:block;width:100%;text-align:left;font:inherit;line-height:1.55
 
 .zu,.zd{opacity:.05}.refs{margin-top:8px}.refs .row b{font-size:14px;max-width:62%}.refs .row b.up{color:var(--up)}.refs .row b.dn{color:var(--dn)}
 .rk{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}.rk.up{border-color:var(--up)}.rk.dn{border-color:var(--dn)}.rk.r1{border-top-style:dashed}.rk.r2{border-top-style:dotted}
+
+/* 초안 모양: 평균선은 옅게, 구역 안내 글, 지금 가격 이름표, 그림 층 고르기 */
+.m50.soft,.m200.soft{opacity:.55}svg text.nowt{fill:var(--ink);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--pn);stroke-width:4px}
+svg text.zup{fill:var(--up)}svg text.zdn{fill:var(--dn)}
+.lys{margin:8px 0 2px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chips button{min-height:34px;padding:2px 10px;border:1px solid var(--ln);border-radius:17px;font-size:14px;color:var(--mut)}.chips [aria-pressed=true]{border-color:var(--ac);color:var(--ink);font-weight:700;background:var(--pn2)}
