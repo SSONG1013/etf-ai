@@ -112,3 +112,8 @@ button.ec{display:block;width:100%;text-align:left;font:inherit;line-height:1.55
 .m50.soft,.m200.soft{opacity:.55}svg text.nowt{fill:var(--ink);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--pn);stroke-width:4px}
 svg text.zup{fill:var(--up)}svg text.zdn{fill:var(--dn)}
 .lys{margin:8px 0 2px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chips button{min-height:34px;padding:2px 10px;border:1px solid var(--ln);border-radius:17px;font-size:14px;color:var(--mut)}.chips [aria-pressed=true]{border-color:var(--ac);color:var(--ink);font-weight:700;background:var(--pn2)}
+
+/* 확대 */
+.zbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0 2px}.zbar button{min-height:40px;border:1px solid var(--ln);border-radius:8px;font-size:15px;background:var(--pn2)}.zinfo{margin:4px 0 6px;font-size:13px}
+.zview .fig{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+svg text.chipt.s{font-size:10.5px}svg text.chipt.b{font-size:12px}svg text.bbt.s{font-size:11px}svg text.bbt.b{font-size:13px}

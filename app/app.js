@@ -310,11 +310,12 @@ function bubbles(g, S, X, Y, box, big) { /* 큰 창이라도 폭이 좁으면 �
   for (const b of items) { const cls = b.c.k, x = cls === 'past' ? Math.max(box.l, Math.min(b.ax - b.w / 2, box.r - b.w)) : box.l + 4 + (b.dx || 0);
     const ex = Math.max(x, Math.min(b.ax, x + b.w)), ey = b.ay < b.y ? b.y : b.ay > b.y + b.h ? b.y + b.h : b.y + b.h / 2;
     g.append(SVG('line', {x1: ex, y1: ey, x2: b.ax, y2: b.ay, class: 'bbl ' + cls}), SVG('circle', {cx: b.ax, cy: b.ay, r: 3, class: 'bbd ' + cls}), SVG('rect', {x, y: b.y, width: b.w, height: b.h, rx: 6, class: 'bbx ' + cls}));
-    const tx = SVG('text', {x: x + pad, y: b.y + 3 + fs, class: 'bbt', style: `font-size:${fs}px`}); b.ls.forEach((l, k) => { const sp = SVG('tspan', {x: x + pad, dy: k ? lh : 0}); sp.textContent = l; tx.append(sp); }); g.append(tx); }
+    const tx = SVG('text', {x: x + pad, y: b.y + 3 + fs, class: 'bbt ' + (big ? 'b' : 's')}); b.ls.forEach((l, k) => { const sp = SVG('tspan', {x: x + pad, dy: k ? lh : 0}); sp.textContent = l; tx.append(sp); }); g.append(tx); }
 }
 /* 캔들 차트 그림 하나. big이면 큰 창용 */
 function plot(m, W, H, big) {
-  const K = m.candle, N = K.d.length, n = Math.min(back, N), s0 = N - n, f = fwd, L = 46, R = 26, T = 14, B = 26, u = unit();
+  /* 확대: zv는 보이는 거래일 수(0이면 고른 기간 그대로), zo는 오른쪽 끝에서 과거로 옮긴 거래일 수 */
+  const K = m.candle, N = K.d.length, n = Math.max(8, Math.min(zv || Math.min(back, N), N)), off = Math.max(0, Math.min(zo, N - n)), E = N - 1 - off, s0 = E - n + 1, f = off ? 0 : fwd, zoomed = !!(zv || off), L = 46, R = 26, T = 14, B = 26, u = unit();
   const ci = cmp ? K.d.indexOf(cmp) : -1, P = ci >= 0 ? HIST?.T[cmp]?.[sym] : null, pf = ci >= 0 ? HIST?.F[cmp]?.[sym] : null, pb = ci >= 0 ? K.c[ci] / 1000 : 1;
   const fan = f ? [[0, 1000, 1000, 1000, 1000, 1000], ...(m.fan || []).filter(p => p[0] <= f)] : [];
   const lines = K.lines.map(x => lineOf(K, x)).filter(Boolean), pl = (P?.lines || []).map(x => lineOf(K, x, pb)).filter(Boolean);
@@ -324,8 +325,9 @@ function plot(m, W, H, big) {
   const S = story(m, f);
   /* 세로 범위: 초안처럼 세 갈래 기준선에 맞춰 좁게 잡아 선 사이를 넓힌다(벗어난 캔들은 잘림). 앞으로 범위나 추세선을 켜면 그것도 넣는다 */
   const refsV = [...S.up, ...S.dn].map(x => x.v), recent = [];
-  const vis = refsV.length ? [...refsV, ...recent, 1000, ...(ly.fan ? fan.flatMap(p => [p[1], p[5]]) : []), ...(ly.inv && inv ? [inv] : [])] : [...K.l.slice(s0), ...K.h.slice(s0), ...K.m50.slice(s0), ...K.m200.slice(s0), ...fan.flatMap(p => [p[1], p[5]]), ...near.map(z => z[0]), inv, ...S.calls.map(c => c.v), ...pfan.flatMap(([, p]) => [p[0], p[4]]).filter((_, k) => pfan[k >> 1]?.[0] >= s0)].filter(v => v != null);
-  const lo0 = Math.min(...vis), hi0 = Math.max(...vis), padv = (hi0 - lo0) * (refsV.length ? .14 : .08), [lo, hi, st] = ticks((lo0 - padv) * u, (hi0 + padv) * u), span = n + f;
+  const ch = [...K.l.slice(s0, E + 1), ...K.h.slice(s0, E + 1)], cmin = Math.min(...ch), cmax = Math.max(...ch);
+  const vis = zoomed ? [...ch, ...refsV.filter(v => v > cmin * .97 && v < cmax * 1.03)] : refsV.length ? [...refsV, ...recent, 1000, ...(ly.fan ? fan.flatMap(p => [p[1], p[5]]) : []), ...(ly.inv && inv ? [inv] : [])] : [...K.l.slice(s0), ...K.h.slice(s0), ...K.m50.slice(s0), ...K.m200.slice(s0), ...fan.flatMap(p => [p[1], p[5]]), ...near.map(z => z[0]), inv, ...S.calls.map(c => c.v), ...pfan.flatMap(([, p]) => [p[0], p[4]]).filter((_, k) => pfan[k >> 1]?.[0] >= s0)].filter(v => v != null);
+  const lo0 = Math.min(...vis), hi0 = Math.max(...vis), padv = (hi0 - lo0) * (refsV.length && !zoomed ? .14 : .08), [lo, hi, st] = ticks((lo0 - padv) * u, (hi0 + padv) * u), span = n + f;
   const X = i => L + (W - L - R) * (i - s0 + .5) / span, Y = v => T + (H - T - B) * (hi - v * u) / (hi - lo), txt = (x, y, v, o = {}) => { const e = SVG('text', {x, y, ...o}); e.textContent = v; return e; };
   const id = big ? 'pb' : 'pa', g = SVG('svg', {width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'fig cdl', tabindex: 0, role: 'img', 'aria-label': `${sym} 캔들 차트. 지금 모양: ${K.shape.name}. ${S.calls.map(c => c.long).join(' ')}`});
   g.append(SVG('defs', {}, SVG('clipPath', {id}, SVG('rect', {x: L, y: T, width: W - L - R, height: H - T - B}))));
@@ -338,9 +340,9 @@ function plot(m, W, H, big) {
   if (pfan.length > 1 && ly.fan) P_.append(SVG('path', {d: area(pfan, 0, 4), class: 'pf80'}), SVG('path', {d: area(pfan, 1, 3), class: 'pf50'}));
   if (fan.length > 1 && ly.fan) { const pts = fan.map(p => [N - 1 + p[0], [p[1], p[2], p[3], p[4], p[5]]]); P_.append(SVG('path', {d: area(pts, 0, 4), class: 'f80'}), SVG('path', {d: area(pts, 1, 3), class: 'f50'})); }
   const path = (a, i0) => a.map((v, k) => v == null ? '' : `${a[k - 1] == null ? 'M' : 'L'}${X(i0 + k).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
-  P_.append(SVG('path', {d: path(K.m200.slice(s0), s0), class: 'm200 soft'}), SVG('path', {d: path(K.m50.slice(s0), s0), class: 'm50 soft'}));
+  P_.append(SVG('path', {d: path(K.m200.slice(s0, E + 1), s0), class: 'm200 soft'}), SVG('path', {d: path(K.m50.slice(s0, E + 1), s0), class: 'm50 soft'}));
   const bw = Math.max(1, (W - L - R) / span * .68);
-  for (let i = s0; i < N; i++) { const up = K.c[i] >= K.o[i], x = X(i); P_.append(SVG('line', {x1: x, x2: x, y1: Y(K.h[i]), y2: Y(K.l[i]), class: up ? 'wk u' : 'wk d'}), SVG('rect', {x: x - bw / 2, width: bw, y: Y(Math.max(K.o[i], K.c[i])), height: Math.max(1, Math.abs(Y(K.o[i]) - Y(K.c[i]))), class: up ? 'bd u' : 'bd d'})); }
+  for (let i = s0; i <= E; i++) { const up = K.c[i] >= K.o[i], x = X(i); P_.append(SVG('line', {x1: x, x2: x, y1: Y(K.h[i]), y2: Y(K.l[i]), class: up ? 'wk u' : 'wk d'}), SVG('rect', {x: x - bw / 2, width: bw, y: Y(Math.max(K.o[i], K.c[i])), height: Math.max(1, Math.abs(Y(K.o[i]) - Y(K.c[i]))), class: up ? 'bd u' : 'bd d'})); }
   for (const ln of pl) { const a = Math.max(ln.i1, s0), b = N - 1 + Math.min(f, K.reach); if (b > a) P_.append(SVG('line', {x1: X(a), y1: Y(ln.at(a)), x2: X(b), y2: Y(ln.at(b)), class: 'tl old'})); }
   if (ci >= s0) P_.append(SVG('line', {x1: X(ci), x2: X(ci), y1: T, y2: H - B, class: 'cmpl'}), txt(X(ci) + 4, H - B - 6, `${md(cmp)} 그림`, {class: 'zt'}));
   for (const ln of ly.tl ? lines : []) { const [, c] = SG[ln.x.kind], a = Math.max(ln.i1, s0), b = Math.min(ln.i2, N - 1), e = ext(ln);
@@ -365,40 +367,67 @@ function plot(m, W, H, big) {
   for (const [x, k, c] of refs) P_.append(SVG('line', {x1: L, x2: W - R, y1: Y(x.v), y2: Y(x.v), class: `ref ${c} r${k}${dim(c)}`}));
   if (f) for (const [x, c] of [[S.up[1] || S.up[0], 'up'], [S.dn[1] || S.dn[0], 'dn']]) if (x) g.append(SVG('path', {d: `M${X(N - 1) + 4} ${Y(1000)}L${X(N - 1 + Math.max(3, f * .6))} ${Y(x.v)}`, class: `scn ${c}${dim(c)}`, 'marker-end': `url(#ar${c}${id})`}));
   g.querySelector('defs').append(...['up', 'dn'].map(c => SVG('marker', {id: `ar${c}${id}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse'}, SVG('path', {d: 'M0 0L10 5L0 10z', class: 'am ' + c}))));
-  g.append(SVG('circle', {cx: X(N - 1), cy: Y(1000), r: 4.5, class: 'nowd'}), txt(X(N - 1) - 8, Y(1000) - 10, `지금 ${about(1000)}`, {class: 'nowt', 'text-anchor': 'end'}));
+  if (!off) g.append(SVG('circle', {cx: X(N - 1), cy: Y(1000), r: 4.5, class: 'nowd'}), txt(X(N - 1) - 8, Y(1000) - 10, `지금 ${about(1000)}`, {class: 'nowt', 'text-anchor': 'end'}));
   /* 이름표: 오른쪽 끝에 색 상자. 겹치면 위아래로 벌린다 */
-  const fz = big ? 12 : 10.5, lab = refs.map(([x, k, c]) => ({c, k, y: Y(x.v), s: `${c === 'up' ? '①' : '③'} ${LBL[c === 'up' ? 0 : 1][k]} ${x.tag} ${x.nm}`})).sort((a, b) => a.y - b.y), hh = fz + 7;
+  const fz = big ? 12 : 10.5, lab = refs.map(([x, k, c]) => ({c, k, y: Y(x.v), s: `${c === 'up' ? '①' : '③'} ${LBL[c === 'up' ? 0 : 1][k]} ${x.tag} ${x.nm}`})).filter(a => a.y >= T && a.y <= H - B).sort((a, b) => a.y - b.y), hh = fz + 7;
   lab.forEach((a, k) => { a.ty = a.y - hh / 2; if (k && a.ty < lab[k - 1].ty + hh + 2) a.ty = lab[k - 1].ty + hh + 2; });
   for (let k = lab.length - 1; k >= 0; k--) { const lim = k === lab.length - 1 ? bot_ - hh : lab[k + 1].ty - hh - 2; if (lab[k].ty > lim) lab[k].ty = lim; }
-  for (const a of lab) { const w = tw(a.s, fz, 700) + 10, x = W - R - w; g.append(SVG('rect', {x, y: a.ty, width: w, height: hh, rx: 4, class: `chip ${a.c} r${a.k}${dim(a.c)}`})); const e = txt(x + 5, a.ty + hh - 4.5, a.s, {class: 'chipt', style: `font-size:${fz}px`}); g.append(e); if (Math.abs(a.ty + hh / 2 - a.y) > 2) g.append(SVG('line', {x1: x, x2: x - 6, y1: a.ty + hh / 2, y2: a.y, class: `bbl ${a.c}`})); }
-  if (ug) g.append(txt(L + 6, Y(ug.v) - 7, big ? '① 이 위로 올라가면 "위로 가는 길"' : '① 위로 가는 길', {class: 'zt2 zup' + dim('up')}));
-  if (dg) g.append(txt(L + 6, Y(dg.v) + 30, big ? '③ 이 아래로 내려가면 "아래로 가는 길"' : '③ 아래로 가는 길', {class: 'zt2 zdn' + dim('dn')}));
-  if (ug && dg) { const ym = (Y(ug.v) + Y(dg.v)) / 2, room = Y(dg.v) - Y(ug.v); g.append(txt(L + 6, room > 14 ? ym + 4 : Y(dg.v) + 13, `② 쉬는 구간 (폭 ${((ug.v / dg.v - 1) * 100).toFixed(1)}%)`, {class: 'zt2' + dim('mid')})); }
+  for (const a of lab) { const w = tw(a.s, fz, 700) + 10, x = W - R - w; g.append(SVG('rect', {x, y: a.ty, width: w, height: hh, rx: 4, class: `chip ${a.c} r${a.k}${dim(a.c)}`})); const e = txt(x + 5, a.ty + hh - 4.5, a.s, {class: 'chipt ' + (big ? 'b' : 's')}); g.append(e); if (Math.abs(a.ty + hh / 2 - a.y) > 2) g.append(SVG('line', {x1: x, x2: x - 6, y1: a.ty + hh / 2, y2: a.y, class: `bbl ${a.c}`})); }
+  const inY = v => Y(v) > T + 14 && Y(v) < H - B - 4;
+  if (ug && inY(ug.v)) g.append(txt(L + 6, Y(ug.v) - 7, big ? '① 이 위로 올라가면 "위로 가는 길"' : '① 위로 가는 길', {class: 'zt2 zup' + dim('up')}));
+  if (dg && inY(dg.v) && Y(dg.v) + 30 < H - B) g.append(txt(L + 6, Y(dg.v) + 30, big ? '③ 이 아래로 내려가면 "아래로 가는 길"' : '③ 아래로 가는 길', {class: 'zt2 zdn' + dim('dn')}));
+  if (ug && dg && inY(ug.v) && inY(dg.v)) { const ym = (Y(ug.v) + Y(dg.v)) / 2, room = Y(dg.v) - Y(ug.v); g.append(txt(L + 6, room > 14 ? ym + 4 : Y(dg.v) + 13, `② 쉬는 구간 (폭 ${((ug.v / dg.v - 1) * 100).toFixed(1)}%)`, {class: 'zt2' + dim('mid')})); }
   g.append(txt(L + 4, T + 12, K.shape.name, {class: 'lab'}));
   if (ly.past) bubbles(g, S, X, Y, {l: L + 2, r: X(N - 1) - 8, t: T + 20, b: H - B - 4, now: X(N - 1)}, big);
   /* 거래량 */
-  const VH = big ? 90 : 64, vtop = Math.max(150, ...K.v.slice(s0)), VY = v => 4 + (VH - 8) * (1 - v / vtop), vol = SVG('svg', {width: W, height: VH, viewBox: `0 0 ${W} ${VH}`, class: 'fig', 'aria-hidden': 'true'}), vh = SVG('line', {y1: 0, y2: VH, class: 'hair'});
-  for (let i = s0; i < N; i++) vol.append(SVG('rect', {x: X(i) - bw / 2, y: VY(K.v[i]), width: bw, height: VH - 4 - VY(K.v[i]), class: K.c[i] >= K.o[i] ? 'b3' : 'b4'}));
+  const VH = big ? 90 : 64, vtop = Math.max(150, ...K.v.slice(s0, E + 1)), VY = v => 4 + (VH - 8) * (1 - v / vtop), vol = SVG('svg', {width: W, height: VH, viewBox: `0 0 ${W} ${VH}`, class: 'fig', 'aria-hidden': 'true'}), vh = SVG('line', {y1: 0, y2: VH, class: 'hair'});
+  for (let i = s0; i <= E; i++) vol.append(SVG('rect', {x: X(i) - bw / 2, y: VY(K.v[i]), width: bw, height: VH - 4 - VY(K.v[i]), class: K.c[i] >= K.o[i] ? 'b3' : 'b4'}));
   vol.append(SVG('line', {x1: L, x2: W - R, y1: VY(100), y2: VY(100), class: 'lev'}), txt(L - 6, VY(100) + 4, '평소', {'text-anchor': 'end'}), vh);
   const hair = SVG('line', {y1: T, y2: H - B, class: 'hair'}), tip = el('p', {className: 'tip num'});
-  let at = N - 1;
-  const show = i => { at = Math.max(s0, Math.min(N - 1, i)); for (const l of [hair, vh]) { l.setAttribute('x1', X(at)); l.setAttribute('x2', X(at)); }
+  let at = E;
+  const show = i => { at = Math.max(s0, Math.min(E, i)); for (const l of [hair, vh]) { l.setAttribute('x1', X(at)); l.setAttribute('x2', X(at)); }
     tip.replaceChildren(`${ymd(K.d[at])}${at === N - 1 ? ' (지금)' : ''}`, el('br'), `시작 ${about(K.o[at])} · 높음 ${about(K.h[at])} · 낮음 ${about(K.l[at])}`, el('br'), '마감 ', t('b', `${about(K.c[at])} (${aboutK(K.c[at])})`), el('br'), t('i', '', 'key k50'), `50일 평균 ${K.m50[at] ? about(K.m50[at]) : '-'}  `, t('i', '', 'key k200'), `200일 평균 ${K.m200[at] ? about(K.m200[at]) : '-'}`, el('br'), `거래량 평소의 ${K.v[at]}%`); };
   const go = e => show(Math.round(s0 + (e.clientX - g.getBoundingClientRect().left - L) / (W - L - R) * span - .5));
-  g.append(hair); for (const z of [g, vol]) { z.onpointermove = go; z.onpointerdown = go; } g.onkeydown = e => { const k = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (k) { e.preventDefault(); show(at + k); } };
-  show(N - 1);
-  return {g, vol, tip, S, ends, lines, inv, A};
+  g.append(hair); g.onkeydown = e => { const k = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (k) { e.preventDefault(); show(at + k); } else if (e.key === '+' || e.key === '=') zoomBy(1 / 1.5); else if (e.key === '-') zoomBy(1.5); };
+  show(E);
+  return {g, vol, tip, S, ends, lines, inv, A, geo: {s0, n, E, N, span, L, R, W, go, show}};
 }
-let zoom = false, hl = '';
+let zoom = false, hl = '', zv = 0, zo = 0, zraf = 0;
+/* 확대·옮기기: 보이는 거래일 수를 바꾸되 손가락(마우스) 아래 날짜는 그 자리에 둔다 */
+function zoomBy(k, fr = 1, geo = document.querySelector('.cbox')?.__geo) {
+  if (!geo) return;
+  const nn = Math.max(8, Math.min(geo.N, Math.round(geo.n * k))), ic = geo.s0 + fr * (geo.n - 1), s0 = Math.round(ic - fr * (nn - 1)), E = Math.min(geo.N - 1, Math.max(nn - 1, s0 + nn - 1));
+  zv = nn; zo = geo.N - 1 - E; if (nn >= Math.min(back, geo.N) && !zo) zv = 0; redraw();
+}
+function panBy(days, geo) { if (!geo) return; if (!zv) zv = geo.n; zo = Math.max(0, Math.min(geo.N - geo.n, zo + days)); redraw(); }
+function redraw() { cancelAnimationFrame(zraf); zraf = requestAnimationFrame(() => document.querySelectorAll('.cbox').forEach(fill)); }
+const zinfo = geo => `보이는 기간: ${md(D.M.funds[sym].candle.d[geo.s0])} ~ ${md(D.M.funds[sym].candle.d[geo.E])} (${geo.n}거래일)${zv || zo ? ' · 확대 중' : ''}`;
+function fill(box) { const Z = plot(box.__m, box.__w, box.__h, box.__big); box.__geo = Z.geo; box.querySelector('.zview').replaceChildren(Z.tip, Z.g, Z.vol); box.querySelector('.zinfo').textContent = zinfo(Z.geo); return Z; }
+/* 차트 상자: 휠·두 손가락으로 확대, 옆으로 끌어 옮기기, 짚으면 그날 값. 상자는 그대로 두고 안의 그림만 바꾼다 */
+function cbox(m, W, H, big) {
+  const box = el('div', {className: 'cbox'}, el('div', {className: 'zbar'}, el('button', {ariaLabel: '확대', onclick: () => zoomBy(1 / 1.5, 1, box.__geo)}, '＋ 확대'), el('button', {ariaLabel: '축소', onclick: () => zoomBy(1.5, 1, box.__geo)}, '－ 축소'), el('button', {onclick: () => { zv = 0; zo = 0; redraw(); }}, '↺ 처음대로')), el('p', {className: 'zinfo mut'}), el('div', {className: 'zview'}));
+  Object.assign(box, {__m: m, __w: W, __h: H, __big: big}); const Z = fill(box);
+  const view = box.querySelector('.zview'), pts = new Map(); let drag = null, pinch = null;
+  const fr = x => { const g = box.__geo, r = view.querySelector('svg').getBoundingClientRect(); return Math.max(0, Math.min(1, ((x - r.left - g.L) / (g.W - g.L - g.R) * g.span - .5) / Math.max(1, g.n - 1))); };
+  view.addEventListener('wheel', e => { if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); panBy(Math.round(e.deltaX / 20), box.__geo); return; } e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 / 1.2 : 1.2, fr(e.clientX), box.__geo); }, {passive: false});
+  view.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 1) drag = {x: e.clientX, moved: false}; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = {d: Math.abs(a - b) || 1, n: box.__geo.n, f: fr((a + b) / 2)}; drag = null; } box.__geo.go(e); });
+  view.addEventListener('pointermove', e => { const g = box.__geo; if (pts.has(e.pointerId)) pts.set(e.pointerId, e.clientX);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.abs(a - b) || 1, want = Math.round(pinch.n * pinch.d / d); if (want !== g.n) zoomBy(want / g.n, pinch.f, g); return; }
+    if (drag && pts.size === 1) { const dx = e.clientX - drag.x, per = (g.W - g.L - g.R) / g.span; if (Math.abs(dx) > 6 || drag.moved) { drag.moved = true; const days = Math.round(dx / per); if (days) { drag.x += days * per; panBy(days, g); } return; } }
+    g.go(e); });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+  for (const k of ['pointerup', 'pointercancel', 'pointerleave']) view.addEventListener(k, up);
+  box.__Z = Z; return box;
+}
 /* 그림 층: 기본은 초안처럼 깔끔하게(캔들·평균선·세 갈래 기준선). 나머지는 골라서 켠다 */
 const LY = [['tl', '추세선·번호'], ['vp', '매물대'], ['fan', '앞으로 범위'], ['spk', '⚡ 거래량 폭발'], ['inv', '틀렸다고 볼 선'], ['past', '지난 일']], ly = {};
 addEventListener('keydown', e => { if (e.key === 'Escape' && zoom) { zoom = false; draw(); } });
 addEventListener('resize', () => { if (zoom) draw(); });
 function candle(m) {
   const K = m.candle, N = K.d.length, f = fwd, W = Math.min(innerWidth, 640) - 32;
-  const {g, vol, tip, S, ends, lines, inv, A} = plot(m, W, 400, false);
+  const B0 = cbox(m, W, 400, false), {S, ends, lines, inv, A} = B0.__Z;
   const seg = (k, v, a, set) => el('div', {className: 'seg n' + a.length, role: 'group', ariaLabel: k}, a.map(([x, l]) => el('button', {ariaPressed: String(v === x), onclick: () => { set(x); draw(); }}, l)));
-  const ctl = () => [t('p', '지난 기간', 'cap'), seg('지난 기간', back, BACK, x => back = x), t('p', '앞으로 볼 기간', 'cap'), seg('앞으로 볼 기간', fwd, FWD, x => fwd = x)];
+  const ctl = () => [t('p', '지난 기간', 'cap'), seg('지난 기간', back, BACK, x => { back = x; zv = 0; zo = 0; }), t('p', '앞으로 볼 기간', 'cap'), seg('앞으로 볼 기간', fwd, FWD, x => { fwd = x; zo = 0; })];
   const lgd = () => el('div', {className: 'lgd'}, t('span', '빨강 봉 오름', 'up'), t('span', '파랑 봉 내림', 'dn'), el('span', {}, t('i', '', 'key k50'), '50일 평균'), el('span', {}, t('i', '', 'key k200'), '200일 평균'), ly.inv && el('span', {}, t('i', '', 'key kinv'), '해석이 틀렸다고 볼 선'), ly.spk && t('span', '⚡ 거래량 2배 넘은 날'), ly.vp && el('span', {}, t('i', '', 'key kvp'), '가격대별 거래량(매물대)'));
   const easy = () => el('div', {className: 'easy'}, t('h3', '차트 쉽게 읽기'), t('p', S.where), S.calls.map(c => c.k === 'past' ? t('p', c.long, 'ec past') : el('button', {className: 'ec ' + c.k + (hl === c.k ? ' on' : ''), ariaPressed: String(hl === c.k), onclick: () => { hl = hl === c.k ? '' : c.k; draw(); }}, c.long)), t('p', '문장을 누르면 차트에서 그 길의 선과 구역만 진하게 보여요.', 'mut'), S.sim && t('p', S.sim), t('p', S.vol),
     K.profile?.top?.length ? t('p', `오른쪽 회색 막대는 지난 1년 동안 가격대마다 얼마나 사고팔았는지예요. 진한 막대(${K.profile.top.map(([v]) => pc(v / 1000 - 1)).join(', ')} 부근)는 많은 사람이 사고판 가격이라, 다시 오면 쉽게 뚫리지 않는 벽이 되기도 해요.`) : null,
@@ -411,12 +440,12 @@ function candle(m) {
   const ci = cmp ? K.d.indexOf(cmp) : -1, P = ci >= 0 ? HIST?.T[cmp]?.[sym] : null;
   const dates = HIST ? Object.keys(HIST.T).filter(d => d < K.d[N - 1] && K.d.includes(d) && HIST.T[d][sym]).reverse().slice(0, 40) : [];
   let big = null;
-  if (zoom) { const bw = Math.min(innerWidth, 1400) - 24, bh = Math.max(320, Math.min(innerHeight - 110, bw * .62)), Z = plot(m, bw, bh, true);
+  if (zoom) { const bw = Math.min(innerWidth, 1400) - 24, bh = Math.max(320, Math.min(innerHeight - 150, bw * .62)), ZB = cbox(m, bw, bh, true);
     big = el('div', {className: 'zoom', role: 'dialog', ariaModal: 'true', ariaLabel: `${sym} 차트 크게 보기`}, el('div', {className: 'zh'}, t('b', `${sym} 차트 크게 보기`), el('button', {className: 'x', onclick: () => { zoom = false; draw(); }}, '닫기')),
-      Z.g, Z.vol, lgd(), layers(), innerWidth < innerHeight ? t('p', '휴대폰을 가로로 돌리면 더 크게 볼 수 있어요. 말풍선도 길게 나와요.', 'mut') : null, Z.tip, ctl(), easy()); }
+      ZB, lgd(), layers(), innerWidth < innerHeight ? t('p', '휴대폰을 가로로 돌리면 더 크게 볼 수 있어요.', 'mut') : null, ctl(), easy()); }
   document.body.classList.toggle('noscroll', zoom);
   const refRows = () => { const R = [...S.up.map((x, k) => ['up', k, x]), ...S.dn.map((x, k) => ['dn', k, x])]; return R.length ? el('div', {className: 'refs'}, t('p', '차트의 기준선', 'ech'), R.map(([c, k, x]) => el('div', {className: 'row'}, el('span', {}, t('i', '', `rk ${c} r${k}`), `${c === 'up' ? '①' : '③'} ${[['넘을 선', '다음 멈출 곳', '그다음 멈출 곳'], ['깨질 선', '다음 멈출 곳', '그다음 멈출 곳']][c === 'up' ? 0 : 1][k]}`), t('b', x.long, c)))) : null; };
-  return [ctl(), tip, g, vol, lgd(), layers(), toggles, refRows(), easy(),
+  return [ctl(), B0, t('p', '두 손가락으로 벌리거나 마우스 휠로 확대하고, 옆으로 끌면 지난 날짜로 옮겨요.', 'mut'), lgd(), layers(), toggles, refRows(), easy(),
     f ? el('details', {}, t('summary', `시뮬레이션으로 본 ${FWD.find(z => z[0] === f)[1]} 뒤 범위`), ends.map(([v, l, c], k) => row(['위쪽 경우 (열 번 중 2~3번은 이보다 높아요)', '가운데', '아래쪽 경우 (열 번 중 2~3번은 이보다 낮아요)'][k], `${about(v)} (${pc(v / 1000 - 1)})`, c)),
       t('p', `갈래의 끝은 10만 번 시뮬레이션의 위·아래 25% 경계와 가운데 값이에요. 선은 앞으로 ${K.reach}거래일까지만 이어 그려요.`, 'mut')) : null,
     el('details', {}, t('summary', `선과 모양 설명: ${K.shape.name}`), el('ul', {}, lines.map(lineText), !lines.length && t('li', '지난 1년 안에서 두 번 이상 닿은 뚜렷한 추세선을 찾지 못했어요.'), inv != null && t('li', `주황 점선은 AI가 ${md(D.L.date)}에 '이 해석이 틀렸다고 볼 선'으로 정한 자리예요(${pc(A.invalid.pct)}). ${A.invalid.text}`)),
@@ -574,7 +603,7 @@ function fin() {
       t('p', `회사가 SEC에 낸 10-Q·10-K 숫자로 ${kst(F.made)}에 계산했습니다. SEC에서 직접 받지 못하면 Finnhub가 옮긴 같은 공시 숫자를 쓰고, 그것도 없으면 Tiingo 재무제표로 계산해 "확인 필요"로 표시합니다. 외국 회사와 새로 상장한 회사는 1년 전과 견줄 자료가 없어 평균에서 뺐습니다. 보유 비중은 ${F.from?.[base] ? F.from[base] + ' 공개 자료, ' : ''}${md(F.holdings[base])} 기준입니다.`, 'mut')), `${list.length}곳`)];
 }
 const PAGE = {now, look, chart, fin, inv, news};
-function pick(s) { sym = s; mem.set('sym', s); draw(); }
+function pick(s) { zv = 0; zo = 0; sym = s; mem.set('sym', s); draw(); }
 function draw() {
   const keep = scrollY;
   $('#tabs').replaceChildren(...TABS.map(([k, n]) => el('button', {ariaPressed: String(tab === k), onclick: () => { tab = k; draw(); scrollTo(0, 0); }}, n)));
