@@ -32,11 +32,16 @@ def get(url, headers=None):
         return json.loads(r.read())
 
 
+DROPPED = {}  # 종목별로 걸러낸 휴장일 막대 수(자료 검사에 쓴다)
+
+
 def bars_of(sym, token):
     rows = get(f"https://api.tiingo.com/tiingo/daily/{sym.lower()}/prices?startDate=1993-01-01",
                {"Authorization": "Token " + token, "Content-Type": "application/json"})
     out, cut = [], 1.0
-    rows = [r for r in rows if r.get("adjClose") and market_day.trades(date.fromisoformat(r["date"][:10]))]  # 휴장일에 잘못 붙은 막대는 버린다
+    good = [r for r in rows if r.get("adjClose") and market_day.trades(date.fromisoformat(r["date"][:10]))]  # 휴장일에 잘못 붙은 막대는 버린다
+    DROPPED[sym] = len([r for r in rows if r.get("adjClose")]) - len(good)
+    rows = good
     for r in reversed(rows):  # 마지막 칸은 그날 실제 종가. 주식 분할만 맞추고 분배금은 빼지 않는다
         out.append([r["date"][:10], r["adjOpen"], r["adjHigh"], r["adjLow"], r["adjClose"], r.get("adjVolume") or 0, r["close"] / cut])
         cut *= r.get("splitFactor") or 1
@@ -52,6 +57,41 @@ def splits(c):
         j = next((k for k in range(i + 1, i + 21) if c[k] <= p * .95), i + 20)
         out["dip5"].append(p / c[j] - 1)
     return {k: {"n": len(v), "avg": sum(v) / len(v), "better": sum(x > 0 for x in v) / len(v), "worst": min(v), "best": max(v)} for k, v in out.items()}
+
+
+JUMP = {"QQQ": .15, "SPY": .15, "AIQ": .15, "QLD": .3, "TQQQ": .45}  # 하루에 이보다 크게 움직이면 확인한다
+QLOG = ROOT / "data" / "quality_log.json"
+
+
+def quality(bars, day):
+    """매일 자료 검사. fail이면 새 지표를 올리지 않는다(같은 날짜 반복). warn은 계산하되 앱에 알린다"""
+    checks = []
+    add = lambda k, name, bad, note, level="warn": checks.append({"k": k, "name": name, "ok": not bad, "level": level, "note": note})
+    dup = {s: len(v) - len({b[0] for b in v}) for s, v in bars.items()}
+    add("dup", "같은 날짜가 두 번 있는지", any(dup.values()), ", ".join(f"{s} {n}개" for s, n in dup.items() if n) or "없음", "fail")
+    dr = {s: n for s, n in DROPPED.items() if n}
+    add("holiday", "주말·휴장일 막대(자동으로 걸러냄)", False, (", ".join(f"{s} {n}개" for s, n in dr.items()) + "를 걸러냈어요") if dr else "없음")
+    sets = {s: {b[0] for b in v[-260:]} for s, v in bars.items()}
+    ref = sets.get("QQQ", set())
+    miss = {s: len(ref ^ x) for s, x in sets.items() if s != "AIQ" and ref ^ x}
+    add("dates", "종목끼리 거래일이 같은지(최근 1년)", bool(miss), ", ".join(f"{s} {n}일 다름" for s, n in miss.items()) or "같아요")
+    rep, jump, vol0, adj = {}, {}, {}, {}
+    for s, v in bars.items():
+        w = v[-260:]
+        rep[s] = sum(1 for a, b in zip(w, w[1:]) if a[1:5] == b[1:5])
+        jump[s] = [b[0] for a, b in zip(w, w[1:]) if abs(b[6] / a[6] - 1) > JUMP.get(s, .2)]
+        vol0[s] = sum(1 for b in w if not b[5])
+        adj[s] = [b[0] for a, b in zip(w, w[1:]) if abs((b[6] / b[4]) / (a[6] / a[4]) - 1) > .1]
+    add("repeat", "같은 값이 그대로 반복된 날", any(rep.values()), ", ".join(f"{s} {n}일" for s, n in rep.items() if n) or "없음")
+    add("jump", "하루에 너무 크게 움직인 날", any(jump.values()), ", ".join(f"{s} {', '.join(d)}" for s, d in jump.items() if d) or "없음")
+    add("vol0", "거래량이 0인 날", any(vol0.values()), ", ".join(f"{s} {n}일" for s, n in vol0.items() if n) or "없음")
+    add("adj", "실제 가격과 수정 가격이 갑자기 어긋난 날", any(adj.values()), ", ".join(f"{s} {', '.join(d)}" for s, d in adj.items() if d) or "없음")
+    st = "fail" if any(not c["ok"] and c["level"] == "fail" for c in checks) else "warn" if any(not c["ok"] for c in checks) else "ok"
+    log = json.loads(QLOG.read_text("utf-8")) if QLOG.exists() else {}
+    log[day] = st
+    QLOG.write_text(json.dumps(dict(sorted(log.items())[-400:]), indent=0), "utf-8")
+    last = list(log.values())[-30:]
+    return {"date": day, "status": st, "checks": checks, "n30": len(last), "ok30": sum(x != "fail" for x in last), "clean30": sum(x == "ok" for x in last)}
 
 
 def forecasts(series, pre=None, sims=None):
@@ -145,6 +185,7 @@ def main():
         sys.exit("TIINGO_TOKEN 비밀값이 없습니다. 저장소 Settings > Secrets and variables > Actions 에 넣어 주세요.")
     bars = {s: bars_of(s, token) for s in ORDER}
     days = {v[-1][0] for v in bars.values()}
+    days_all = set(days)
     if len(days) > 1:
         sys.exit(f"종목마다 마지막 날짜가 다릅니다: {days}. 다음 실행에서 다시 시도합니다.")
     try:
@@ -157,7 +198,15 @@ def main():
     if old.get("date") == days.pop() and os.environ.get("FORCE") != "true":
         print("새 마감 자료가 없습니다.", old["date"])
         return
+    q = quality(bars, max(days_all))
+    if q["status"] == "fail":  # 자료가 틀리면 새 지표를 만들지 않고, 지난 지표에 검사 결과만 붙인다
+        if old:
+            old["quality"] = q
+            out.write_text(json.dumps(old, ensure_ascii=False, indent=1), "utf-8")
+        print("자료 검사 실패:", [c for c in q["checks"] if not c["ok"]])
+        return
     m = build(bars, fx, *longrec.load(get, token, {s: ([b[0] for b in v],) for s, v in bars.items()}))
+    m["quality"] = q
     log = aid.record(m["date"], {s: f["aid"]["state"] for s, f in m["funds"].items()})
     m["aid"] = aid.score(log, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     flog = fan.record(m["date"], {s: f["fan"] for s, f in m["funds"].items()})

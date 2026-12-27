@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 
 import ta
+from gate import Z
 
 NEAR, HOT, SIDE, H = .02, 70, 5, (5, 21)
 LOG = Path(__file__).resolve().parent.parent / "data" / "aid_log.json"
@@ -76,7 +77,7 @@ def grade(x, base, side):
         return "few"
     d = (x["up"] - base["up"]) * (1 if side == "buy" else -1)
     se = math.sqrt(base["up"] * (1 - base["up"]) / x["ep"])
-    return "ok" if d > 2 * se else "bad" if d < -2 * se else "weak"
+    return "ok" if d > Z * se else "bad" if d < -Z * se else "weak"
 
 
 def build(bars):

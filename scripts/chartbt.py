@@ -5,10 +5,11 @@
 - 돌파: 같은 선·같은 날 돌파는 한 번만 센다. 확인 단계(trend.stage 규칙)별로 21거래일 뒤를 본다
   hold 21일 뒤에도 마감이 선 바깥인 비율, up 21일 뒤 오른 비율
 - 모양: 그날 모양별로 21·63거래일 뒤 오른 비율
-- 판정(모든 칸 공통, 기준 고정): 겹치지 않는 사례 10번 미만 few, 평소와의 차이가 기대 방향으로 표준오차 2배를 넘고
+- 판정(모든 칸 공통, 기준 고정): 겹치지 않는 사례 10번 미만 few, 평소와의 차이가 기대 방향으로 표준오차의 Z배(scripts/gate.py, 약 3.1)를 넘고
   앞 절반·뒤 절반 기록에서 같은 방향이면 ok, 반대 방향으로 그만큼 크면 bad, 아니면 ref
 확률 계산에는 쓰지 않는다."""
 import math
+from gate import Z
 
 import trend
 
@@ -38,9 +39,9 @@ def stat(xs, idx, base, side, h):
     d = p - base
     same = all(x * d > 0 for x in signs)
     want = side or (1 if d > 0 else -1)
-    if d * want > 2 * se and same:
+    if d * want > Z * se and same:
         out["grade"] = "ok" if side else "diff"
-    elif side and d * want < -2 * se and same:
+    elif side and d * want < -Z * se and same:
         out["grade"] = "bad"
     else:
         out["grade"] = "ref"

@@ -8,7 +8,8 @@ import math
 
 import ta
 
-H, SURE, FEW = (21, 63), 2.5, 20
+from gate import Z as SURE  # 여러 번 시험한 만큼 엄한 기준(scripts/gate.py)
+H, FEW = (21, 63), 20
 
 
 def ema(c, n):

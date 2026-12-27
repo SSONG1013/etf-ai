@@ -35,7 +35,7 @@ function link(ids, T) {
   });
   return {list, by: b => (b || []).filter(([i]) => at.has(i)).map(([i, v]) => [at.get(i), v])};
 }
-function join(L, M, W, T, F) {
+function join(L, M, W, T, F, E) {
   if (!L?.funds || !M?.funds) throw new Error('자료 오류');
   if (L.ids) { const k = link(L.ids, T); L.market.news = k.list; for (const s in L.funds) for (const h in L.funds[s].outlook.h) L.funds[s].outlook.h[h].by = k.by(L.funds[s].outlook.h[h].by); }
   if (W && W.date === L.date && W.made > L.made) {
@@ -43,7 +43,7 @@ function join(L, M, W, T, F) {
     L.dawn = W; L.market = {summary: W.summary, news: W.news, view: W.view};
     for (const s in W.up) for (const h in W.up[s]) if (L.funds[s]?.outlook.h[h]) Object.assign(L.funds[s].outlook.h[h], W.up[s][h]);
   }
-  return {L, M, T: T?.themes ? T : null, F: F?.companies ? F : null};
+  return {L, M, T: T?.themes ? T : null, F: F?.companies ? F : null, E: E?.events ? E : null};
 }
 /* 차트 자료(data/chart.json)는 차트 탭을 열 때만 받아 지표에 붙인다 */
 let CH = null, chBusy = false;
@@ -53,7 +53,7 @@ async function load() {
   if (busy) return;
   busy = true; $('#sync').disabled = true;
   try {
-    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json', 'analysis/themes.json', 'data/fundamentals.json'].map(p => get(p)));
+    const r = await Promise.all(['analysis/latest.json', 'data/metrics.json', 'analysis/dawn.json', 'analysis/themes.json', 'data/fundamentals.json', 'data/events.json'].map(p => get(p).catch(() => null)));
     const keep = JSON.stringify(r); last = Date.now();
     if (keep === raw && D && !D.off) { busy = false; $('#sync').disabled = false; return; } // 바뀐 것이 없으면 읽던 화면을 그대로 둔다
     D = join(...r); D.off = false; raw = keep; mem.set('data', keep);
@@ -124,7 +124,7 @@ function now() {
       strip(f.outlook.h), t('p', `6개월 뒤 오를 확률 ${x.up}% = ${ten(x.up)} 올라요. 약속은 아니에요.`, 'mut'),
       el('div', {className: 'kpis'}, f.long && el('div', {className: 'kpi'}, t('small', '종합 추세 (6개월 이상)'), t('b', LEAN[f.long.lean])), el('div', {className: 'kpi'}, t('small', '투자 환경'), t('b', ENV[env]), t('small', MOOD_ENV[env]))),
       d?.open ? row('다음 장 위로 열릴 확률', d.open[sym].up + '%') : null,
-      first && el('p', {className: 'today'}, t('b', '오늘: '), first)),
+      first && el('p', {className: 'today'}, t('b', '오늘: '), first), eventNote()),
     guide(),
     shut(sec('now', t('h2', '오늘 달라진 점 자세히'), t('p', d ? `${title(d)} ${kst(d.made)}` : `${md(L.date)} 미국 마감 분석`, 'mut'), t('p', L.market.summary))),
     shut(sec('', t('h2', '세 종목 한눈에 보기'), el('table', {}, el('tr', {}, ['종목', move(sym).name, '6개월 뒤', '1년 뒤', '분위기'].map(h => t('th', h))),
@@ -285,20 +285,30 @@ function pastCheck(K, P, h0) {
     out.push(row('그때 AI 해석', LEAN[A.lean]), t('p', A.verdict, 'mut'), row(`해석이 틀렸다고 본 선 (${pc(A.invalid.pct)})`, hit > 0 ? `${md(K.d[hit])}에 닿음` : '아직 닿지 않음', hit > 0 ? 'up' : '')); }
   return out;
 }
+/* 큰 발표 일정(data/events.json). 미국 동부 날짜 기준으로 거래일 수를 어림한다(주말만 뺌) */
+const REPO = 'https://github.com/SSONG1013/etf-ai';
+const etDay = z => new Date(+at(z) - 5 * 36e5).toISOString().slice(0, 10);
+const wdays = (a, b) => { let n = 0; for (let d = new Date(a + 'T12:00Z'); d.toISOString().slice(0, 10) < b; d = new Date(+d + 864e5)) { const w = new Date(+d + 864e5).getUTCDay(); if (w && w < 6) n++; } return n; };
+const nextEvents = (days = 60) => (D.E?.events || []).filter(e => +at(e.t) > Date.now() && +at(e.t) - Date.now() < days * 864e5);
+function eventNote() { const e = nextEvents(7)[0]; if (!e) return null; const dd = Math.ceil((+at(e.t) - Date.now()) / 864e5); return t('p', `📅 ${dd <= 1 ? '곧' : dd + '일 뒤'}(한국시간 ${kst(e.t)}) ${e.name} · 큰 발표 무렵엔 크게 흔들릴 수 있어요`, 'evn'); }
 /* 성적표 공통: AI가 낸 예측과 실제를 '몇 번 중 몇 번 일치'로. keep으로 줄을 고를 수 있다 */
 function scoreAI(keep = () => true) {
   const SC = D.M.score || {}, op = SC.open?.by?.[sym], fn = D.M.fan?.funds?.[sym]?.['5'], cl5 = D.M.chartlog?.funds?.[sym]?.tot?.['5'];
+  const cmp = (n, k, a, w) => n ? `${n}번 중 ${k}번 일치 · 늘 '${w}'라 했다면 ${a}번` : '채점 기다리는 중';
   const nm = (n, k) => n ? `${n}번 중 ${k}번 일치` : '채점 기다리는 중', pend = (d, h) => d ? `첫 채점 ${later(d, +h)}` : '채점 기다리는 중';
-  const rowsP = [['open', '다음 장 위로·아래로 열릴지', op ? nm(op[0], op[1]) : '채점 기다리는 중', '위로 열릴 확률을 50%보다 높게 말했는데 위로 열렸거나, 낮게 말했는데 아래로 열렸으면 일치'],
+  const Q = D.M.quality;
+  const rowsP = [['open', '다음 장 위로·아래로 열릴지', op ? (op[3] != null ? cmp(op[0], op[1], op[3], '위로') : nm(op[0], op[1])) : '채점 기다리는 중', "위로 열릴 확률을 50%보다 높게 말했는데 위로 열렸거나, 낮게 말했는데 아래로 열렸으면 일치. '늘 위로'는 아무 생각 없이 매번 위로 열린다고 말했을 때 맞았을 횟수예요. AI가 이보다 많이 맞혀야 의미가 있어요."],
     ['open', '다음 장 첫 가격이 예상 폭 안', op ? nm(op[0], op[2]) : '채점 기다리는 중', '첫 가격이 열 번 중 여덟 번 폭 안에 들어왔으면 일치'],
     ['range', '1주 뒤 가격이 앞으로의 범위 안', fn?.n ? nm(fn.n, Math.round(fn.in80 * fn.n)) : '채점 기다리는 중', '1주 뒤 가격이 열 번 중 여덟 번 범위 안에 들어왔으면 일치'],
-    ...HZ.map(([h, l]) => { const x = SC.up?.[h], b = x?.by?.[sym]; return ['up', `${l} 뒤 오를 확률`, b?.[0] ? nm(b[0], b[1]) : pend(x?.first, h), '50%보다 높게 말했는데 올랐거나, 낮게 말했는데 내렸으면 일치']; }),
+    ...HZ.map(([h, l]) => { const x = SC.up?.[h], b = x?.by?.[sym]; return ['up', `${l} 뒤 오를 확률`, b?.[0] ? (b[2] != null ? cmp(b[0], b[1], b[2], '오른다') : nm(b[0], b[1])) : pend(x?.first, h), "50%보다 높게 말했는데 올랐거나, 낮게 말했는데 내렸으면 일치. '늘 오른다'는 매번 오른다고만 말했을 때 맞았을 횟수예요. 시장은 오를 때가 많아서, AI가 이보다 많이 맞혀야 실력이 있다고 볼 수 있어요."]; }),
     ['chart', '차트 한 달 흐름 (평소보다 강함·약함)', SC.chart?.by?.[sym]?.[0] ? nm(...SC.chart.by[sym]) : pend(SC.chart?.first, 21), '평소 한 달 수익률과 견줘 말한 방향대로 움직였으면 일치'],
     ['chart', '넘은 뒤 다음 멈출 곳까지 닿음 (1주)', cl5?.next_n ? nm(cl5.next_n, cl5.next) : '채점 기다리는 중', '넘을 선을 넘거나 깨질 선을 깬 뒤 1주 안에 다음 멈출 곳에 닿았으면 일치']].filter(r => keep(r[0]));
-  const doneP = rowsP.filter(r => /일치$/.test(r[2]));
+  if (Q) rowsP.unshift(['data', '자료 검사 (최근 30일)', `${Q.n30}번 중 ${Q.ok30}번 통과${Q.status !== 'ok' ? ` · 오늘 ${Q.status === 'fail' ? '실패' : '확인 필요'}` : ''}`, `날마다 가격 자료를 검사해요: ${Q.checks.map(c => `${c.name} ${c.ok ? '✓' : '✗'} (${c.note})`).join(' / ')}. 실패하면 새 지표를 올리지 않아요.`]);
+  const doneP = rowsP.filter(r => /일치/.test(r[2]));
   return [t('h3', 'AI 예측과 실제'), t('p', doneP.length ? `기간이 지난 예측만 채점해요. 지금까지 ${doneP.length}가지가 채점됐어요.` : '아직 기간이 지난 예측이 없어요.', 'mut'),
-    rowsP.map(([, a, b, how]) => el('details', {className: 'it sc'}, el('summary', {}, el('div', {className: 'row'}, t('span', a), t('b', b, /일치$/.test(b) ? 'num' : 'num mut'))), t('p', how, 'mut'))),
-    t('p', '사례가 적을 때의 일치 비율은 우연일 수 있어요. 줄을 누르면 일치 기준이 나와요.', 'mut')];
+    rowsP.map(([, a, b, how]) => el('details', {className: 'it sc'}, el('summary', {}, el('div', {className: 'row'}, t('span', a), t('b', b, /일치|통과/.test(b) ? 'num' : 'num mut'))), t('p', how, 'mut'))),
+    t('p', '사례가 적을 때의 일치 비율은 우연일 수 있어요. 줄을 누르면 일치 기준이 나와요.', 'mut'),
+    el('p', {className: 'mut'}, '모든 예측은 날짜별 파일로 저장소에 기록되고, 저장한 시각이 남아 나중에 고칠 수 없어요. ', el('a', {href: `${REPO}/commits/main/analysis`, target: '_blank', rel: 'noopener noreferrer'}, '예측 기록 모두 보기'))];
 }
 /* 신뢰도 배지(판정 기준은 scripts/chartbt.py에 고정) */
 const BG = {mid: ['■ 신호 없음', ''], ok: ['✅ 통과', 'okb'], diff: ['평소와 달랐어요', ''], ref: ['◻ 참고용', ''], few: ['⋯ 사례 부족', ''], bad: ['⚠ 통념과 반대', 'badb']}, bdg = g => t('span', (BG[g] || BG.few)[0], 'bdg ' + (BG[g] || BG.few)[1]);
@@ -398,6 +408,9 @@ function plot(m, W, H, big) {
     if (ln.x.broken && ln.i2 >= s0 && ln.i2 <= E) { const by = Y(ln.at(ln.i2)), lift = ln.x.kind === 'resist' ? 1 : -1; P_.append(SVG('circle', {cx: X(ln.i2), cy: by, r: 7, class: 'brk ' + c, 'stroke-width': ln.x.bvol >= 150 ? 4.5 : ln.x.bvol >= 110 ? 3 : 1.5}), txt(X(ln.i2), by + lift * 22, `${+ln.x.broken.slice(5, 7)}/${+ln.x.broken.slice(8)}`, {class: 'brkt ' + c, 'text-anchor': 'middle'})); }
     ln.x.touch.forEach(([d, v], k) => { const i = K.d.indexOf(d); if (i < s0) return; const y = Y(v) + (ln.x.kind === 'resist' ? -13 : 13); P_.append(SVG('circle', {cx: X(i), cy: y, r: 7, class: 'pv ' + c}), txt(X(i), y + 4, k + 1, {class: 'pvt', 'text-anchor': 'middle'})); }); }
   if (inv != null && ly.inv) P_.append(SVG('line', {x1: X(N - 1), x2: X(N - 1 + Math.max(f, 3)), y1: Y(inv), y2: Y(inv), class: 'inv'}));
+  /* 큰 발표 일정: 세로 점선과 짧은 이름. 앞으로의 날짜는 주말을 뺀 거래일로 어림한다 */
+  for (const e of D.E?.events || []) { const d = etDay(e.t), i = d <= K.d[N - 1] ? K.d.indexOf(d) : N - 1 + wdays(K.d[N - 1], d); if (i < s0 || i > E + f || i < 0) continue;
+    P_.append(SVG('line', {x1: X(i), x2: X(i), y1: T + 14, y2: H - B, class: 'evl ' + e.k}), txt(X(i), T + 11, e.short, {class: 'evt', 'text-anchor': 'middle'})); }
   /* 매물대: 오른쪽 끝에서 왼쪽으로 뻗는 가로 막대. 많이 사고판 칸은 진하게 */
   const pr = K.profile; if (pr && ly.vp) { const bh = (pr.hi - pr.lo) / pr.bins.length, wmax = (W - L - R) * (big ? .16 : .2), tops = new Set((pr.top || []).map(([v]) => Math.round((v - pr.lo) / bh - .5)));
     pr.bins.forEach((b, k) => { const y1 = Y(pr.lo + bh * (k + 1)), y2 = Y(pr.lo + bh * k); P_.append(SVG('rect', {x: (f ? X(N - 1) - 4 : W - R) - b / 100 * wmax, y: y1 + .5, width: b / 100 * wmax, height: Math.max(1, y2 - y1 - 1), class: tops.has(k) ? 'vp top' : 'vp'})); }); }
@@ -511,9 +524,10 @@ function candle(m) {
     const AI = scoreAI();
     return el('details', {className: 'trust'}, el('summary', {}, '성적표', past && st ? t('span', ' ', bdg(st.hold.grade)) : null), AI, A, B1, B2, C, Dg); };
   const refRows = () => { const R = [...S.up.map((x, k) => ['up', k, x]), ...S.dn.map((x, k) => ['dn', k, x])]; return R.length ? el('div', {className: 'refs'}, t('p', '차트의 기준선 (누르면 그 길만 진하게)', 'ech'), R.map(([c, k, x]) => el('button', {className: 'row rrow' + (hl === c ? ' on' : ''), ariaPressed: String(hl === c), onclick: () => { hl = hl === c ? '' : c; draw(); }}, el('span', {}, t('i', '', `rk ${c} r${k}`), `${c === 'up' ? '①' : '③'} ${[['넘을 선', '다음 멈출 곳', '그다음 멈출 곳'], ['깨질 선', '다음 멈출 곳', '그다음 멈출 곳']][c === 'up' ? 0 : 1][k]}`), t('b', x.long, c)))) : null; };
-  const T0 = trustBox();
+  const T0 = trustBox(), EV = nextEvents(60);
+  const evBox = EV.length ? el('details', {}, t('summary', `다가오는 큰 발표 ${EV.length}개`), EV.map(e => row(e.name, `한국시간 ${kst(e.t)}`)), el('p', {className: 'mut'}, '미국 정부와 중앙은행이 미리 공개한 일정이에요. 차트의 세로 점선이 이 날짜예요. ', el('a', {href: D.E.src.fomc, target: '_blank', rel: 'noopener noreferrer'}, '연준 일정'), ' · ', el('a', {href: D.E.src.bls, target: '_blank', rel: 'noopener noreferrer'}, '노동통계국 일정'))) : null;
   return [ctl(), zlg(), B0, t('p', '두 손가락으로 벌리거나 마우스 휠로 확대하고, 옆으로 끌면 지난 날짜로 옮겨요.', 'mut'), lgd(), layers(), toggles, refRows(), easy(),
-    T0,
+    evBox, T0,
     f ? el('details', {}, t('summary', `시뮬레이션으로 본 ${FWD.find(z => z[0] === f)[1]} 뒤 범위`), ends.map(([v, l, c], k) => row(['위쪽 경우 (열 번 중 2~3번은 이보다 높아요)', '가운데', '아래쪽 경우 (열 번 중 2~3번은 이보다 낮아요)'][k], `${about(v)} (${pc(v / 1000 - 1)})`, c)),
       t('p', `갈래의 끝은 10만 번 시뮬레이션의 위·아래 25% 경계와 가운데 값이에요. 선은 앞으로 ${K.reach}거래일까지만 이어 그려요.`, 'mut')) : null,
     el('details', {}, t('summary', `선과 모양 설명: ${K.shape.name}`), el('ul', {}, lines.map(lineText), !lines.length && t('li', '지난 1년 안에서 두 번 이상 닿은 뚜렷한 추세선을 찾지 못했어요.'), inv != null && t('li', `주황 점선은 AI가 ${md(D.L.date)}에 '이 해석이 틀렸다고 볼 선'으로 정한 자리예요(${pc(A.invalid.pct)}). ${A.invalid.text}`)),
@@ -561,7 +575,8 @@ function judgeBox(m) {
     t('p', concl, 'verdict small'),
     el('details', {}, t('summary', `근거 점수판 · ▲${cnt('▲')} ▼${cnt('▼')} ■${cnt('■')} · 통과 ${passed.length}개`), rows.map(([a, b, ar, g, note]) => el('div', {className: 'row jrow' + (g === 'ok' ? '' : ' dimr')}, el('span', {}, t('b', ar + ' '), a, t('small', ` · ${b}`), el('br'), t('small', note)), bdg(g))),
       t('p', '과거 성적을 통과한(✅) 근거만 판단에 써요. 나머지는 모양을 이해하는 데만 쓰세요. 게이지는 최종 오를 확률로 정해요: 65% 이상 상승, 55~65% 약한 상승, 45~55% 중립, 35~45% 약한 하락, 35% 미만 하락.', 'mut')),
-    hit, t('p', gs?.[0] ? `이 기간 게이지 판단 성적: ${gs[0]}번 중 ${gs[1]}번 맞음 (중립은 빼고 셌어요)` : sc?.first ? `이 기간 게이지 판단은 ${later(sc.first, +h)}부터 채점돼요.` : '이 기간 판단은 다음 분석부터 기록돼요.', 'mut'),
+    hit, t('p', gs?.[0] ? `이 기간 게이지 판단 성적: ${gs[0]}번 중 ${gs[1]}번 맞음 (중립은 빼고 셌어요)${gs[2] != null ? ` · 늘 '상승'이라 했다면 ${gs[2]}번 → ${gs[1] > gs[2] ? 'AI가 나음' : gs[1] < gs[2] ? 'AI가 못함' : '비슷함'}` : ''}` : sc?.first ? `이 기간 게이지 판단은 ${later(sc.first, +h)}부터 채점돼요.` : '이 기간 판단은 다음 분석부터 기록돼요.', 'mut'),
+    el('p', {className: 'mut'}, `바탕 분석: ${md(D.L.date)} 마감, ${kst(D.L.made)} 기록 · `, el('a', {href: `${REPO}/commits/main/analysis/${D.L.date}.json`, target: '_blank', rel: 'noopener noreferrer'}, '기록 보기')),
     t('p', '판단은 사거나 팔라는 뜻이 아니에요.', 'mut'));
 }
 /* 차트 결론 카드: 지난 일과 세 갈래 기준선으로 한두 문장. 숫자는 story()가 지표에서 고른 값 */
@@ -570,7 +585,7 @@ function chartHead(m, c) {
   const S = story(m, fwd), p = S.calls.find(x => x.k === 'past'), ug = S.up[0], dg = S.dn[0];
   const pastTxt = p ? `${p.kind === 'resist' ? '내려가던 선을 위로 넘었' : '받쳐 주던 선 아래로 내려갔'}${['ok', 'weak'].includes(p.stage) ? '고, 확인도 됐어요. ' : p.stage === 'wait' ? '어요. 아직 확인을 기다리는 중이에요. ' : '지만 아직 확실하지 않아요. '}` : '';
   const verdict = `${pastTxt}${ug ? `${ug.usd} 위로 올라가면 위로 가는 길` : '위쪽엔 막힌 자리가 없고'}${dg ? `, ${dg.usd} 아래로 내려가면 아래로 가는 길이에요.` : '이에요.'}`;
-  return head(`${sym} 차트 결론`, verdict, [['지금', about(1000)], ug && ['① 넘을 선', ug.usd, '', ug.nm], dg && ['③ 깨질 선', dg.usd, '', dg.nm], ['지금 모양', m.candle.shape.name]], t('p', `${md(D.M.date)} 마감 기준 · 마감 가격이 선을 넘은 채 끝나야 넘은 걸로 봐요`, 'mut'));
+  return head(`${sym} 차트 결론`, verdict, [['지금', about(1000)], ug && ['① 넘을 선', ug.usd, '', ug.nm], dg && ['③ 깨질 선', dg.usd, '', dg.nm], ['지금 모양', m.candle.shape.name]], eventNote(), t('p', `${md(D.M.date)} 마감 기준 · 마감 가격이 선을 넘은 채 끝나야 넘은 걸로 봐요`, 'mut'));
 }
 function chart() {
   const c = D.L.funds[sym].chart, m = D.M.funds[sym], r = m.ret, N = 1000, day = v => v / Math.sqrt(252), p1 = v => (Math.abs(v) * 100).toFixed(1) + '%', ud = v => v >= 0 ? '올랐어요' : '내렸어요', pw = m.power, hot = m.rsi > 70, cold = m.rsi < 30;
@@ -745,7 +760,8 @@ function draw() {
   const {L, M} = D, d = L.dawn, made = d?.made || L.made, hours = (Date.now() - +at(made)) / 36e5, old = hours > 30;
   $('#when').textContent = `${D.off ? '연결 안 됨, 저장된 분석 · ' : ''}${md(L.date)} 미국 마감 분석 · ${kst(made)} ${d ? title(d) : '작성'}${old ? ` · ${Math.floor(hours / 24)}일 전 · ${d?.closed && d.opens && Date.now() < +at(d.opens) ? '휴장 중이라 다음 장 전까지 새 분석이 없어요' : '업데이트가 늦어지고 있어요'}` : ''}`; $('#when').className = old || D.off ? 'old' : '';
   $('#funds').replaceChildren(...ORDER.map(s => { const m = move(s).v; return el('button', {ariaPressed: String(s === sym), ariaLabel: `${s} ${NAME[s]} ${pc(m, 1)}`, onclick: () => pick(s)}, s, t('small', pc(m, 1), 'num ' + dir(m))); }));
-  $('#main').replaceChildren(...PAGE[tab]().filter(Boolean), el('footer', {}, t('p', '해당 사이트는 AI를 기반으로 검색된 자료입니다. 참고자료만으로 활용하시길 바랍니다.'), t('p', `${L.date} 미국 마감 자료로 ${L.model}가 분석했어요. 매매 지시가 아니에요.`), views.length ? t('p', `조회 오늘 ${views[0].toLocaleString()} · 누적 ${views[1].toLocaleString()}`, 'num') : null));
+  const Q = D.M.quality, qb = Q && Q.status !== 'ok' ? sec('qbar', t('b', Q.status === 'fail' ? '⚠ 오늘 가격 자료에 문제가 있어 지난 지표를 보여 주고 있어요.' : '⚠ 가격 자료에 확인할 점이 있어요.'), t('small', ' ' + Q.checks.filter(c => !c.ok).map(c => `${c.name}: ${c.note}`).join(' · '))) : null;
+  $('#main').replaceChildren(...[qb, ...PAGE[tab]()].filter(Boolean), el('footer', {}, t('p', '해당 사이트는 AI를 기반으로 검색된 자료입니다. 참고자료만으로 활용하시길 바랍니다.'), t('p', `${L.date} 미국 마감 자료로 ${L.model}가 분석했어요. 매매 지시가 아니에요.`), views.length ? t('p', `조회 오늘 ${views[0].toLocaleString()} · 누적 ${views[1].toLocaleString()}`, 'num') : null));
   scrollTo(0, keep);
 }
 /* 조회수: 열 때마다 1씩 세는 공개 집계 서비스. 실패해도 앱은 그대로 쓴다 */

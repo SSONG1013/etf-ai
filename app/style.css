@@ -148,3 +148,8 @@ button.rrow{width:100%;text-align:left;font:inherit}button.rrow.on{background:va
 .judge{border-top:4px solid var(--ink)}.gauge{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:10px 0}.gauge span{text-align:center;font-size:13px;padding:8px 2px;border-radius:6px;background:var(--pn2);color:var(--mut)}
 .gauge .on{color:#fff;font-weight:700}.gauge .on.g0{background:var(--dn)}.gauge .on.g1{background:var(--dn);opacity:.75}.gauge .on.g2{background:var(--mut)}.gauge .on.g3{background:var(--up);opacity:.75}.gauge .on.g4{background:var(--up)}
 .verdict.small{font-size:16px}.jrow span{flex:1}.jrow .bdg{flex:none;align-self:center}.dimr{opacity:.75}.hit{margin-top:10px;padding-top:6px;border-top:1px solid var(--ln)}
+
+/* 발표 일정, 자료 검사 */
+.evl{stroke:#9c6ade;stroke-width:1.2;stroke-dasharray:2 3}.evl.fomc{stroke:#9c6ade;stroke-width:1.6}svg text.evt{font-size:10px;fill:#9c6ade;font-weight:700;paint-order:stroke;stroke:var(--pn);stroke-width:3px}
+.evn{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--pn2);font-size:14px}.qbar{background:#fff3cd;color:#5c4400;padding:10px 16px}
+@media(prefers-color-scheme:dark){.qbar{background:#3b2f00;color:#ffe08a}}

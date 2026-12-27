@@ -40,11 +40,11 @@ def score(folder, series):
                 y = c[i + h] > c[i]
                 ai, base, n = ai + (o["up"] / 100 - y) ** 2, base + (o["base"] / 100 - y) ** 2, n + 1
                 if o["up"] != 50:
-                    b = by.setdefault(s, [0, 0])
-                    b[0], b[1] = b[0] + 1, b[1] + ((o["up"] > 50) == y)
+                    b = by.setdefault(s, [0, 0, 0])  # [채점 수, 맞힌 수, 실제로 오른 수(늘 '오른다'고 했다면 맞힌 수)]
+                    b[0], b[1], b[2] = b[0] + 1, b[1] + ((o["up"] > 50) == y), b[2] + y
                 if abs(o["up"] - 50) >= 5:  # 게이지가 약한 상승 이상·약한 하락 이하였던 판단만
-                    b = gauge.setdefault(s, [0, 0])
-                    b[0], b[1] = b[0] + 1, b[1] + ((o["up"] > 50) == y)
+                    b = gauge.setdefault(s, [0, 0, 0])
+                    b[0], b[1], b[2] = b[0] + 1, b[1] + ((o["up"] > 50) == y), b[2] + y
                 news += ((o["base"] + o.get("news", 0)) / 100 - y) ** 2
                 idx.append(i if s == "QQQ" else -1)
         ep = independent(sorted(i for i in idx if i >= 0), h)
@@ -97,8 +97,8 @@ def score_open(folder, bars):
                 continue
             g = bars[s][i][1] / bars[s][i - 1][4] - 1
             ai, base, hit = ai + (x["up"] / 100 - (g > 0)) ** 2, base + (x["base"] / 100 - (g > 0)) ** 2, hit + (x["p10"] <= g <= x["p90"])
-            b = r["by"].setdefault(s, [0, 0, 0])
-            b[0], b[1], b[2] = b[0] + 1, b[1] + ((x["up"] > 50) == (g > 0)), b[2] + (x["p10"] <= g <= x["p90"])
+            b = r["by"].setdefault(s, [0, 0, 0, 0])  # [채점 수, 방향 맞힘, 폭 안, 실제로 위로 열린 수]
+            b[0], b[1], b[2], b[3] = b[0] + 1, b[1] + ((x["up"] > 50) == (g > 0)), b[2] + (x["p10"] <= g <= x["p90"]), b[3] + (g > 0)
             r["n"], seen = r["n"] + 1, True
         r["days"] += seen
     if r["n"]:
