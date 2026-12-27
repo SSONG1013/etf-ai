@@ -409,8 +409,10 @@ function plot(m, W, H, big) {
     ln.x.touch.forEach(([d, v], k) => { const i = K.d.indexOf(d); if (i < s0) return; const y = Y(v) + (ln.x.kind === 'resist' ? -13 : 13); P_.append(SVG('circle', {cx: X(i), cy: y, r: 7, class: 'pv ' + c}), txt(X(i), y + 4, k + 1, {class: 'pvt', 'text-anchor': 'middle'})); }); }
   if (inv != null && ly.inv) P_.append(SVG('line', {x1: X(N - 1), x2: X(N - 1 + Math.max(f, 3)), y1: Y(inv), y2: Y(inv), class: 'inv'}));
   /* 큰 발표 일정: 세로 점선과 짧은 이름. 앞으로의 날짜는 주말을 뺀 거래일로 어림한다 */
+  let evx = -99; /* 이름이 겹치면 선만 그린다(이름은 아래 '다가오는 큰 발표'에) */
   for (const e of D.E?.events || []) { const d = etDay(e.t), i = d <= K.d[N - 1] ? K.d.indexOf(d) : N - 1 + wdays(K.d[N - 1], d); if (i < s0 || i > E + f || i < 0) continue;
-    P_.append(SVG('line', {x1: X(i), x2: X(i), y1: T + 14, y2: H - B, class: 'evl ' + e.k}), txt(X(i), T + 11, e.short, {class: 'evt', 'text-anchor': 'middle'})); }
+    P_.append(SVG('line', {x1: X(i), x2: X(i), y1: T + 14, y2: H - B, class: 'evl ' + e.k}));
+    if (X(i) - evx > e.short.length * 11 + 6 && X(i) < W - R - 120) { P_.append(txt(X(i), H - B - 4, e.short, {class: 'evt', 'text-anchor': 'middle'})); evx = X(i); } }
   /* 매물대: 오른쪽 끝에서 왼쪽으로 뻗는 가로 막대. 많이 사고판 칸은 진하게 */
   const pr = K.profile; if (pr && ly.vp) { const bh = (pr.hi - pr.lo) / pr.bins.length, wmax = (W - L - R) * (big ? .16 : .2), tops = new Set((pr.top || []).map(([v]) => Math.round((v - pr.lo) / bh - .5)));
     pr.bins.forEach((b, k) => { const y1 = Y(pr.lo + bh * (k + 1)), y2 = Y(pr.lo + bh * k); P_.append(SVG('rect', {x: (f ? X(N - 1) - 4 : W - R) - b / 100 * wmax, y: y1 + .5, width: b / 100 * wmax, height: Math.max(1, y2 - y1 - 1), class: tops.has(k) ? 'vp top' : 'vp'})); }); }
