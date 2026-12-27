@@ -528,7 +528,7 @@ function candle(m) {
       row('10월부터 돌파', `뉴스 동반 ${withN.length}번 · 뉴스 없음 ${noN.length}번`), row('21일 뒤 선 바깥에 남음', `동반 ${done(withN).length ? pc0(done(withN).filter(e => e.hold).length / done(withN).length) : '-'} · 없음 ${done(noN).length ? pc0(done(noN).filter(e => e.hold).length / done(noN).length) : '-'}`),
       el('div', {className: 'row'}, t('span', '판정'), bdg(done(rc).length < 10 ? 'few' : 'ref')), t('p', '기사는 2026년 10월부터 모았어요. 겹치지 않는 사례가 10번 넘게 쌓이면 판정을 붙여요.', 'mut')] : [];
     const HY = D.M.hyp?.[sym], yr = HY ? +HY.split.slice(0, 4) : 2019;
-    const E = HY ? [t('h3', `E. 미리 정한 12가지 시험 · 통과 ${HY.pass}개`), t('p', `차트가 앞날을 알려 주는지 이 12가지로만 판정해요. 가설은 결과를 보기 전에, 흔히 알려진 해석대로 정했어요. ${yr}년부터는 '시험 기간'이라 판정에만 쓰고, 그 전 '만든 기간'에서는 같은 방향이었는지만 확인해요.`, 'mut'),
+    const E = HY ? [t('h3', `미리 정한 12가지 시험 · 통과 ${HY.pass}개`, 'hyph'), t('p', `차트가 앞날을 알려 주는지 이 12가지로만 판정해요. 가설은 결과를 보기 전에, 흔히 알려진 해석대로 정했어요. ${yr}년부터는 '시험 기간'이라 판정에만 쓰고, 그 전 '만든 기간'에서는 같은 방향이었는지만 확인해요.`, 'mut'),
       HY.list.map(x => { const T = x.test, V = x.dev; return el('details', {className: 'it sc'}, el('summary', {}, el('div', {className: 'row'}, el('span', {}, x.now ? t('b', '● ') : '', x.name, t('small', ` · 통념: ${x.side > 0 ? '더 자주 오름' : '덜 오름'}`)), bdg(x.grade))),
         t('p', T.ep ? `시험 기간(${yr}년~): 한 달 뒤 오른 비율 ${pc0(T.p)}, 평소 ${pc0(T.base)} · 겹치지 않는 사례 ${T.ep}번 · 진짜 비율 범위 ${pc0(T.lo)}~${pc0(T.hi)}` : `시험 기간(${yr}년~)에 사례가 없어요.`, 'mut'),
         t('p', V.ep ? `만든 기간(~${yr - 1}년): 오른 비율 ${pc0(V.p)}, 평소 ${pc0(V.base)} · 사례 ${V.ep}번` : `만든 기간(~${yr - 1}년) 자료가 없어요. 상장이 늦은 종목은 통과할 수 없어요.`, 'mut')); }),
@@ -536,7 +536,7 @@ function candle(m) {
     const Dg = [t('h3', 'D. 배지 읽는 법'), el('div', {className: 'bdgs'}, ['ok', 'ref', 'few', 'bad'].map(k => el('span', {}, bdg(k), ' ', {ok: '미리 정한 12가지 시험 중 하나이고, 시험 기간에서 평소와의 차이가 우연 폭 밖이고, 만든 기간에서도 같은 방향이에요', ref: '평소와 크게 다르지 않거나, 12가지 시험에 들지 않아 판정하지 않는 칸이에요', few: '겹치지 않는 사례가 10번 미만이라 아직 판단할 수 없어요', bad: '흔히 아는 것과 반대로 나왔어요'}[k]))),
       t('p', '판정 기준은 미리 정해 두고 결과를 보고 바꾸지 않아요. 비율은 결과 기간이 겹치지 않는 사례로만 세요.', 'mut')];
     const AI = scoreAI();
-    return el('details', {className: 'trust'}, el('summary', {}, '성적표', HY ? t('small', ` · 12가지 시험 통과 ${HY.pass}개`) : null), AI, A, B1, B2, C, E, Dg); };
+    return el('details', {className: 'trust'}, el('summary', {}, '성적표', HY ? t('small', ` · 12가지 시험 통과 ${HY.pass}개`) : null), E, AI, A, B1, B2, C, Dg); };
   const refRows = () => { const R = [...S.up.map((x, k) => ['up', k, x]), ...S.dn.map((x, k) => ['dn', k, x])]; return R.length ? el('div', {className: 'refs'}, t('p', '차트의 기준선 (누르면 그 길만 진하게)', 'ech'), R.map(([c, k, x]) => el('button', {className: 'row rrow' + (hl === c ? ' on' : ''), ariaPressed: String(hl === c), onclick: () => { hl = hl === c ? '' : c; draw(); }}, el('span', {}, t('i', '', `rk ${c} r${k}`), `${c === 'up' ? '①' : '③'} ${[['넘을 선', '다음 멈출 곳', '그다음 멈출 곳'], ['깨질 선', '다음 멈출 곳', '그다음 멈출 곳']][c === 'up' ? 0 : 1][k]}`), t('b', x.long, c)))) : null; };
   const T0 = trustBox(), EV = nextEvents(60);
   const evBox = EV.length ? el('details', {}, t('summary', `다가오는 큰 발표 ${EV.length}개`), EV.map(e => row(e.name, `한국시간 ${kst(e.t)}`)), el('p', {className: 'mut'}, '미국 정부와 중앙은행이 미리 공개한 일정이에요. 차트의 세로 점선이 이 날짜예요. ', el('a', {href: D.E.src.fomc, target: '_blank', rel: 'noopener noreferrer'}, '연준 일정'), ' · ', el('a', {href: D.E.src.bls, target: '_blank', rel: 'noopener noreferrer'}, '노동통계국 일정'))) : null;
@@ -590,6 +590,7 @@ function judgeBox(m) {
     +h >= 126 ? t('p', `${hn}처럼 긴 기간은 차트가 할 말이 거의 없어요. 이 확률은 대부분 평소 오르는 비율과 시뮬레이션, 뉴스에서 나와요.`, 'note') : !passed.length ? t('p', '지금 이 확률은 차트가 아니라 평소 오르는 비율과 시뮬레이션, 뉴스에서 나왔어요.', 'note') : null,
     el('details', {}, t('summary', `근거 점수판 · ▲${cnt('▲')} ▼${cnt('▼')} ■${cnt('■')} · 통과 ${passed.length}개`), rows.map(([a, b, ar, g, note]) => el('div', {className: 'row jrow' + (g === 'ok' ? '' : ' dimr')}, el('span', {}, t('b', ar + ' '), a, t('small', ` · ${b}`), el('br'), t('small', note)), bdg(g))),
       t('p', '과거 성적을 통과한(✅) 근거만 판단에 써요. 나머지는 모양을 이해하는 데만 쓰세요. 게이지는 최종 오를 확률로 정해요: 65% 이상 상승, 55~65% 약한 상승, 45~55% 중립, 35~45% 약한 하락, 35% 미만 하락.', 'mut')),
+    D.M.hyp?.[sym] ? el('button', {className: 'row to', onclick: () => { const d = document.querySelector('details.trust'); if (d) { d.open = true; (d.querySelector('.hyph') || d).scrollIntoView({behavior: 'smooth', block: 'start'}); } }}, t('span', `미리 정한 12가지 시험 · 통과 ${D.M.hyp[sym].pass}개`), t('b', '보기 ›')) : null,
     hit, t('p', gs?.[0] ? `이 기간 게이지 판단 성적: ${gs[0]}번 중 ${gs[1]}번 맞음 (중립은 빼고 셌어요)${gs[2] != null ? ` · 늘 '상승'이라 했다면 ${gs[2]}번 → ${gs[1] > gs[2] ? 'AI가 나음' : gs[1] < gs[2] ? 'AI가 못함' : '비슷함'}` : ''}` : sc?.first ? `이 기간 게이지 판단은 ${later(sc.first, +h)}부터 채점돼요.` : '이 기간 판단은 다음 분석부터 기록돼요.', 'mut'),
     el('p', {className: 'mut'}, `바탕 분석: ${md(D.L.date)} 마감, ${kst(D.L.made)} 기록 · `, el('a', {href: `${REPO}/commits/main/analysis/${D.L.date}.json`, target: '_blank', rel: 'noopener noreferrer'}, '기록 보기')),
     t('p', '판단은 사거나 팔라는 뜻이 아니에요.', 'mut'));
