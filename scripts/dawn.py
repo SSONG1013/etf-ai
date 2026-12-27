@@ -32,7 +32,11 @@ def build(draft, latest, metrics, live, now, t=None):
     a["made"], a["market"] = made, {"summary": draft["summary"], "view": draft["view"]}
     if "news" in draft:
         err.append("news: 초안에 기사를 넣지 말고 themes.py로 먼저 더할 것")
-    err += check(N.fill(a, metrics, t, t["news"]), metrics, t)
+    # 기간을 바꾼 뒤 첫 마감 분석이 나오기 전에는, 예전 분석과 지표 양쪽에 있는 기간만 다시 계산한다
+    keep = [h for h in N.AI if all(h in f["outlook"]["h"] and h in metrics["funds"][s]["outlook"] for s, f in a["funds"].items())]
+    for f in a["funds"].values():
+        f["outlook"]["h"] = {h: f["outlook"]["h"][h] for h in keep}
+    err += check(N.fill(a, metrics, t, t["news"]), metrics, t, keep if len(keep) < len(N.AI) else None)
     if set(draft["note"]) != set(ORDER):
         err.append("note: 다섯 종목이 모두 있어야 함")
     for s, v in draft["note"].items():

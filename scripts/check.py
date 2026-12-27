@@ -103,7 +103,9 @@ def long_check(a, m, F, bad, text):
         bad("long", "QQQ, QLD, TQQQ는 같은 지수라 실적(fin)과 금리·물가(macro) 방향이 같아야 함")
 
 
-def check(a, m, t=None):
+def check(a, m, t=None, room=None):
+    """room: 검사할 기간. 새벽 보충이 기간을 바꾸기 전의 분석을 이어 쓸 때만 좁혀 준다"""
+    ROOM_ = {h: ROOM[h] for h in (room or ROOM)}
     t = t or N.load()
     err = []
     bad = lambda w, t: err.append(f"{w}: {t}")
@@ -152,9 +154,9 @@ def check(a, m, t=None):
                 bad(s + ".chart.invalid.pct", "강함이면 음수, 약함이면 양수이고 0.5~40% 사이여야 함")
             o = f["outlook"]
             text(s + ".outlook.summary", o["summary"], 20, 320)
-            if set(o["h"]) != set(ROOM):
-                bad(s + ".outlook.h", "기간은 " + ", ".join(ROOM) + "이어야 함")
-            for h, room in ROOM.items():
+            if set(o["h"]) != set(ROOM_):
+                bad(s + ".outlook.h", "기간은 " + ", ".join(ROOM_) + "이어야 함")
+            for h, room in ROOM_.items():
                 x, base = o["h"][h], round(g["outlook"][h]["up"] * 100)
                 if x["base"] != base:
                     bad(f"{s}.outlook.{h}.base", f"지표의 과거 확률 {base}을 그대로 적을 것")

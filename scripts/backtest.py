@@ -33,7 +33,7 @@ def calib(raw, use):
     out = {}
     for k in ("QQQ", "SPY"):
         out[k] = {}
-        for h in mc.H[:3]:
+        for h in mc.H:
             rows = []
             for lo, hi in ((0, .5), (.5, .6), (.6, .7), (.7, .8), (.8, 1.01)):
                 v = sorted((x[3], x[7], x[8]) for x in raw if x[0] == use and x[1] == k and x[2] == h and lo <= x[7] < hi)
