@@ -21,6 +21,8 @@ FRESH = 120     # 추세선의 두 번째 점은 최근 이 거래일 안이어�
 STALE = 30      # 이보다 오래전에 넘은 선은 버린다
 FLAT = .01      # 한 달 기울기가 이보다 작으면 평평하다고 본다
 REACH = 21      # 앞으로 이어 그릴 최대 거래일
+BINS = 24       # 가격대별 거래량(매물대) 칸 수
+SPIKE = 200     # 평소의 이 % 이상 거래된 날을 '거래량 폭발'로 표시
 NEAR = 150      # 지금 가격에서 멀리 떨어진 선일수록 덜 고른다(1% 떨어질 때마다 1.5점)
 LOG = Path(__file__).resolve().parent.parent / "data" / "trend_log.json"
 
@@ -104,11 +106,32 @@ def analyse(bars):
                       "slope": round(math.exp(k * 21) - 1, 4),  # 한 달(21거래일) 동안 선이 오르내리는 비율
                       "touch": [[d[t], rel(H[t] if up else L[t])] for t in touch],
                       "broken": d[brk] if brk is not None else None,
+                      "bvol": V[brk] / (sum(V) / len(V)) * 100 if brk is not None else None,  # 넘은 날 거래량(평소=100)
                       "now": rel(f(n - 1))})  # 오늘 자리에서의 선 높이(넘은 선은 참고용)
     year = sum(V) / len(V) or 1
-    return {"d": list(d), "o": [rel(x) for x in O], "h": [rel(x) for x in H], "l": [rel(x) for x in L], "c": [rel(x) for x in C],
+    for x in lines:
+        if x["bvol"] is not None:
+            x["bvol"] = round(x["bvol"])
+    return {"profile": profile(H[-252:], L[-252:], V[-252:], last), "spikes": [[d[i], round(V[i] / year * 100), round(C[i] / C[i - 1] - 1, 4)] for i in range(1, n) if V[i] / year * 100 >= SPIKE],"d": list(d), "o": [rel(x) for x in O], "h": [rel(x) for x in H], "l": [rel(x) for x in L], "c": [rel(x) for x in C],
             "m50": [round(x / alast * 1000, 1) if x else None for x in m50], "m200": [round(x / alast * 1000, 1) if x else None for x in m200],
             "v": [round(x / year * 100) for x in V], "lines": lines, "shape": kind(lines), "reach": REACH, "tol": round(tol, 4)}
+
+
+def profile(H, L, V, last):
+    """매물대: 하루 거래량을 그날 높은 값~낮은 값 사이에 고르게 나눠 가격 칸마다 더한다. 많이 사고판 칸(앞뒤보다 크고 평균의 1.3배 이상)을 top으로"""
+    lo, hi = min(L), max(H)
+    w = (hi - lo) / BINS or 1
+    b = [0.0] * BINS
+    for h, l, v in zip(H, L, V):
+        a, z = int((l - lo) / w), min(BINS - 1, int((h - lo) / w))
+        for k in range(a, z + 1):
+            b[min(BINS - 1, k)] += v / (z - a + 1)
+    m, avg = max(b) or 1, sum(b) / BINS
+    top = [k for k in range(BINS) if b[k] >= 1.3 * avg and b[k] >= max(b[max(0, k - 1):k + 2])]
+    top = sorted(top, key=lambda k: -b[k])[:3]
+    rel = lambda v: round(v / last * 1000, 1)
+    return {"lo": rel(lo), "hi": rel(hi), "bins": [round(x / m * 100) for x in b],
+            "top": [[rel(lo + w * (k + .5)), round(b[k] / sum(b), 3)] for k in sorted(top)]}  # [가운데 가격, 전체 거래량 중 비율]
 
 
 def kind(lines):

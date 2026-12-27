@@ -92,3 +92,7 @@ svg text.bbt{fill:var(--ink);font-weight:500}
 .easy{margin-top:12px;padding:12px 14px;background:var(--pn2);border-radius:10px}.easy h3{margin:0 0 6px}.easy p{margin:8px 0;line-height:1.55}.easy .ec{padding-left:10px;border-left:3px solid var(--mut)}.easy .ec.up{border-color:var(--up)}.easy .ec.dn{border-color:var(--dn)}.easy .ec.past{border-color:#e8890c}
 .zoom{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:8px 12px 24px}.zh{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-8px;background:var(--bg);padding:8px 0;z-index:1}.zh b{font-size:17px}.zoom .seg{max-width:none}
 body.noscroll{overflow:hidden}
+
+/* 거래량: 매물대, 폭발한 날 */
+.vp{fill:var(--mut);opacity:.22}.vp.top{opacity:.5}svg text.spk{font-size:11px;fill:#e8890c}.kvp{border-top:6px solid var(--mut);opacity:.5}
+.tools{grid-template-columns:1fr 1fr 1fr}.tools .more{font-size:14px;padding:4px}.ech{font-weight:700;margin-top:12px!important}.lnk{color:var(--ac);font-weight:600;min-height:32px;padding:0}

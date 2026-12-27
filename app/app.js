@@ -272,6 +272,8 @@ function story(m, f) {
   const all = [...m.resist.map(([q, k]) => mk(1000 * (1 + q), p(1000 * (1 + q)), `천장 ${p(1000 * (1 + q))}(${k}번 막힘)`)), ...m.support.map(([q, k]) => mk(1000 * (1 + q), p(1000 * (1 + q)), `바닥 ${p(1000 * (1 + q))}(${k}번 멈춤)`)),
     ...[[K.m50[N - 1], '50일 평균'], [K.m200[N - 1], '200일 평균']].filter(([v]) => v).map(([v, l]) => mk(v, p(v), `${l}선(${p(v)})`)),
     pk > 1003 ? mk(pk, p(pk), `1년 최고(${p(pk)})`) : null, ...lines.filter(l => !l.x.broken).map(l => mk(l.x.now, p(l.x.now), `${l.x.kind === 'resist' ? '저항선' : '지지선'}(${p(l.x.now)})`))].filter(Boolean);
+  /* 매물대: 많이 사고판 가격대가 기존 자리와 1% 안이면 그 자리에 덧붙이고, 아니면 새 자리로 넣는다 */
+  for (const [v] of K.profile?.top || []) { const hit = all.find(x => Math.abs(x.v / v - 1) < .01); if (hit) hit.long += ' · 많이 사고판 가격대'; else all.push(mk(v, p(v), `많이 사고판 가격대(${p(v)})`)); }
   const merge = a => a.reduce((o, x) => { const y = o[o.length - 1]; if (y && Math.abs(x.v / y.v - 1) < .004) { y.long += `과 ${x.long}`; return o; } o.push({...x}); return o; }, []);
   const up = merge(all.filter(x => x.v > 1001).sort((a, b) => a.v - b.v)).slice(0, 3), dn = merge(all.filter(x => x.v < 999).sort((a, b) => b.v - a.v)).slice(0, 3);
   const calls = [], when = FWD.find(z => z[0] === (f || 21))[1], fan = (m.fan || []).find(q => q[0] === (f || 21));
@@ -279,14 +281,16 @@ function story(m, f) {
   else calls.push({k: 'up', v: 1000, short: '① 위에 막힌 자리 없음', long: '① 위로 가는 길: 위쪽에는 자주 막힌 자리가 없어요. 지금이 1년 중 가장 높은 쪽이에요.'});
   if (up[0] && dn[0]) calls.push({k: 'mid', v: (up[0].v + dn[0].v) / 2, short: `② ${dn[0].tag}~${up[0].tag} 사이 → 쉬어 가요`, long: `② 옆으로 쉬는 길: ${dn[0].tag}와 ${up[0].tag} 사이(폭 ${((up[0].v / dn[0].v - 1) * 100).toFixed(1)}%)에서 오르내리면 → 아직 방향을 정하지 못한 거예요. 둘 중 하나를 확실히 넘을 때까지 쉬어 가는 구간이에요.`});
   if (dn[0]) calls.push({k: 'dn', v: dn[0].v, short: `③ ${dn[0].tag} 깨지면 → ${dn.slice(1).map(x => x.tag).join(', ') || '받침 없음'}`, long: `③ 아래로 가는 길: ${dn[0].long} 아래로 내려가면 → ${dn[1] ? `${dn[1].long}에서 멈출 수 있어요.` : '그 아래로는 자주 멈춘 자리가 없어요.'}${dn[2] ? ` 거기도 깨지면 그다음은 ${dn[2].long} 쪽이에요.` : ''}`});
+  const force = b => b == null ? '' : ` 그날 거래량은 평소의 ${b}%로 ${b >= 150 ? '힘이 많이 실린' : b >= 110 ? '힘이 꽤 실린' : b < 90 ? '조용한(힘이 약한)' : '보통 힘의'} 넘음이에요.`;
   const brk = lines.filter(l => l.x.broken && l.i2 >= N - 60).map(l => { const r = l.x.kind === 'resist', fall = l.x.slope < 0;
-    return {k: 'past', i: l.i2, v: l.at(l.i2), short: `${md(l.x.broken)} ${r ? (fall ? '내려가던 선 위로 넘음' : '오르던 천장선 넘음') : (fall ? '내려가던 바닥선 깸' : '오르던 바닥선 깸')}`,
-      long: `${md(l.x.broken)}, ${r ? (fall ? '내려가던 선을 위로 넘었어요 = 떨어지던 힘이 약해졌다는 신호예요' : '올라가던 천장선까지 넘었어요 = 오르는 힘이 더 세졌다는 신호예요') : (fall ? '내려가던 바닥선마저 깼어요 = 내리는 힘이 더 세졌다는 신호예요' : '올라가던 바닥선 아래로 내려갔어요 = 오르던 힘이 약해졌다는 신호예요')}.`}; });
+    return {k: 'past', i: l.i2, v: l.at(l.i2), short: `${md(l.x.broken)} ${r ? (fall ? '내려가던 선 위로 넘음' : '오르던 천장선 넘음') : (fall ? '내려가던 바닥선 깸' : '오르던 바닥선 깸')}${l.x.bvol != null ? ` (거래량 ${l.x.bvol}%)` : ''}`,
+      long: `${md(l.x.broken)}, ${r ? (fall ? '내려가던 선을 위로 넘었어요 = 떨어지던 힘이 약해졌다는 신호예요' : '올라가던 천장선까지 넘었어요 = 오르는 힘이 더 세졌다는 신호예요') : (fall ? '내려가던 바닥선마저 깼어요 = 내리는 힘이 더 세졌다는 신호예요' : '올라가던 바닥선 아래로 내려갔어요 = 오르던 힘이 약해졌다는 신호예요')}.${force(l.x.bvol)}`}; });
   const v = K.v[N - 1], g200 = K.m200[N - 1] ? K.m200[N - 1] / 1000 - 1 : null;
   const where = `${g200 == null ? '' : `가격은 200일 평균선보다 ${(Math.abs(g200) * 100).toFixed(1)}% ${g200 > 0 ? '아래' : '위'}에 있어요. `}머리 위 가까운 자리: ${up[0]?.long || '없음'} · 발밑: ${dn[0]?.long || '없음'}`;
   const vol = `오늘 거래량은 평소의 ${v}%예요. ${v < 70 ? '조용한 편이라 움직임에 힘이 아직 덜 실렸어요.' : v > 130 ? '평소보다 북적여서 움직임에 힘이 실렸어요.' : '평소와 비슷해요.'}`;
   const sim = fan ? `시뮬레이션으로 본 ${when} 뒤: 위쪽 경우 ${p(fan[4])}, 가운데 ${p(fan[3])}, 아래쪽 경우 ${p(fan[2])}예요.` : '';
-  return {calls: [...brk.slice(0, 1), ...calls], where, vol, sim};
+  const spikes = (K.spikes || []).filter(([d]) => K.d.indexOf(d) >= N - 126).slice(-4).reverse();
+  return {calls: [...brk.slice(0, 1), ...calls], where, vol, sim, spikes};
 }
 /* 말풍선: 글상자와 짚는 선. big이면 긴 글을 여러 줄로, 아니면 짧은 한 줄.
    자리: 위로 가는 길은 위쪽, 아래로 가는 길은 아래쪽, 쉬는 길은 그 사이, 지난 일은 그 지점 근처에 두고 선으로 잇는다 */
@@ -337,9 +341,14 @@ function plot(m, W, H, big) {
   for (const ln of lines) { const [, c] = SG[ln.x.kind], a = Math.max(ln.i1, s0), b = Math.min(ln.i2, N - 1), e = ext(ln);
     if (b > a) P_.append(SVG('line', {x1: X(a), y1: Y(ln.at(a)), x2: X(b), y2: Y(ln.at(b)), class: 'tl ' + c}));
     if (e > b) P_.append(SVG('line', {x1: X(b), y1: Y(ln.at(b)), x2: X(e), y2: Y(ln.at(e)), class: 'tl ' + c + ' ext'}));
-    if (ln.x.broken && ln.i2 >= s0) P_.append(SVG('circle', {cx: X(ln.i2), cy: Y(ln.at(ln.i2)), r: 7, class: 'brk ' + c}));
+    if (ln.x.broken && ln.i2 >= s0) P_.append(SVG('circle', {cx: X(ln.i2), cy: Y(ln.at(ln.i2)), r: 7, class: 'brk ' + c, 'stroke-width': ln.x.bvol >= 150 ? 4.5 : ln.x.bvol >= 110 ? 3 : 1.5}));
     ln.x.touch.forEach(([d, v], k) => { const i = K.d.indexOf(d); if (i < s0) return; const y = Y(v) + (ln.x.kind === 'resist' ? -13 : 13); P_.append(SVG('circle', {cx: X(i), cy: y, r: 7, class: 'pv ' + c}), txt(X(i), y + 4, k + 1, {class: 'pvt', 'text-anchor': 'middle'})); }); }
   if (inv != null) P_.append(SVG('line', {x1: X(N - 1), x2: X(N - 1 + Math.max(f, 3)), y1: Y(inv), y2: Y(inv), class: 'inv'}));
+  /* 매물대: 오른쪽 끝에서 왼쪽으로 뻗는 가로 막대. 많이 사고판 칸은 진하게 */
+  const pr = K.profile; if (pr && vp) { const bh = (pr.hi - pr.lo) / pr.bins.length, wmax = (W - L - R) * (big ? .16 : .2), tops = new Set((pr.top || []).map(([v]) => Math.round((v - pr.lo) / bh - .5)));
+    pr.bins.forEach((b, k) => { const y1 = Y(pr.lo + bh * (k + 1)), y2 = Y(pr.lo + bh * k); P_.append(SVG('rect', {x: (f ? X(N - 1) - 4 : W - R) - b / 100 * wmax, y: y1 + .5, width: b / 100 * wmax, height: Math.max(1, y2 - y1 - 1), class: tops.has(k) ? 'vp top' : 'vp'})); }); }
+  /* 거래량이 평소의 2배를 넘은 날 */
+  for (const [d, v] of K.spikes || []) { const i = K.d.indexOf(d); if (i >= s0) g.append(txt(X(i), Math.max(T + 10, Y(K.h[i]) - 6), '⚡', {class: 'spk', 'text-anchor': 'middle'})); }
   const ends = f ? [[fan[fan.length - 1][4], 1, 'up'], [fan[fan.length - 1][3], 2, ''], [fan[fan.length - 1][2], 3, 'dn']] : [];
   for (const [v, l, c] of ends) g.append(SVG('path', {d: `M${X(N - 1)} ${Y(1000)}Q${X(N - 1 + f * .55)} ${Y((1000 + v) / 2 + (v - 1000) * .25)} ${X(N - 1 + f)} ${Y(v)}`, class: 'scn ' + c}), SVG('circle', {cx: X(N - 1 + f), cy: Y(v), r: 8, class: 'pv ' + (c || 'mid')}), txt(X(N - 1 + f), Y(v) + 4, l, {class: 'pvt', 'text-anchor': 'middle'}));
   g.append(txt(L + 4, T + 12, K.shape.name, {class: 'lab'}));
@@ -357,7 +366,7 @@ function plot(m, W, H, big) {
   show(N - 1);
   return {g, vol, tip, S, ends, lines, inv, A};
 }
-let zoom = false, talk = true;
+let zoom = false, talk = true, vp = true;
 addEventListener('keydown', e => { if (e.key === 'Escape' && zoom) { zoom = false; draw(); } });
 addEventListener('resize', () => { if (zoom) draw(); });
 function candle(m) {
@@ -365,11 +374,13 @@ function candle(m) {
   const {g, vol, tip, S, ends, lines, inv, A} = plot(m, W, 320, false);
   const seg = (k, v, a, set) => el('div', {className: 'seg n' + a.length, role: 'group', ariaLabel: k}, a.map(([x, l]) => el('button', {ariaPressed: String(v === x), onclick: () => { set(x); draw(); }}, l)));
   const ctl = () => [t('p', '지난 기간', 'cap'), seg('지난 기간', back, BACK, x => back = x), t('p', '앞으로 볼 기간', 'cap'), seg('앞으로 볼 기간', fwd, FWD, x => fwd = x)];
-  const lgd = () => el('div', {className: 'lgd'}, t('span', '빨강 봉 오름', 'up'), t('span', '파랑 봉 내림', 'dn'), el('span', {}, t('i', '', 'key k50'), '50일 평균'), el('span', {}, t('i', '', 'key k200'), '200일 평균'), el('span', {}, t('i', '', 'key kinv'), '해석이 틀렸다고 볼 선'));
+  const lgd = () => el('div', {className: 'lgd'}, t('span', '빨강 봉 오름', 'up'), t('span', '파랑 봉 내림', 'dn'), el('span', {}, t('i', '', 'key k50'), '50일 평균'), el('span', {}, t('i', '', 'key k200'), '200일 평균'), el('span', {}, t('i', '', 'key kinv'), '해석이 틀렸다고 볼 선'), t('span', '⚡ 거래량 2배 넘은 날'), vp && el('span', {}, t('i', '', 'key kvp'), '가격대별 거래량(매물대)'));
   const easy = () => el('div', {className: 'easy'}, t('h3', '차트 쉽게 읽기'), t('p', S.where), S.calls.map(c => t('p', c.long, 'ec ' + c.k)), S.sim && t('p', S.sim), t('p', S.vol),
+    K.profile?.top?.length ? t('p', `오른쪽 회색 막대는 지난 1년 동안 가격대마다 얼마나 사고팔았는지예요. 진한 막대(${K.profile.top.map(([v]) => pc(v / 1000 - 1)).join(', ')} 부근)는 많은 사람이 사고판 가격이라, 다시 오면 쉽게 뚫리지 않는 벽이 되기도 해요.`) : null,
+    S.spikes.length ? el('div', {}, t('p', '⚡ 거래가 폭발한 날 (최근 6개월)', 'ech'), S.spikes.map(([d, v, r]) => { const nw = D.T?.news.find(x => x.d === d && (x.h === 'market' || D.T.themes.find(g => g.id === x.h)?.on[sym])); return el('div', {className: 'row'}, t('span', `${md(d)} · 평소의 ${v}% · 하루 ${pc(r)}`), nw ? el('button', {className: 'lnk', onclick: () => go(nw.h)}, '그날 소식 보기') : t('small', '그날 모은 소식 없음')); }), t('p', '거래가 갑자기 많아진 날은 큰 소식이 있었던 경우가 많아요. 그날 오르고 내린 방향이 많은 사람의 생각을 보여 줘요.', 'mut')) : null,
     el('details', {}, t('summary', '"넘었다"는 어떻게 알 수 있어요?'), t('p', '하루 중 잠깐 넘은 것보다, 마감 가격이 넘은 채로 끝난 날이 더 중요해요. 그날 거래량이 평소보다 많으면 더 힘 있는 넘음으로 봐요.'), t('p', '천장(저항선)은 여러 번 막혀 되돌아온 가격, 바닥(지지선)은 여러 번 멈추고 다시 오른 가격, 평균선은 최근 며칠 가격의 평균이에요.')),
     t('p', '과거에 멈춘 자리를 알려 주는 것이고, 그대로 움직인다는 보장은 없어요. 사고팔라는 뜻도 아니에요.', 'mut'));
-  const toggles = el('div', {className: 'tools'}, el('button', {className: 'more', onclick: () => { zoom = true; draw(); }}, '크게 보기'), el('button', {className: 'more', ariaPressed: String(talk), onclick: () => { talk = !talk; draw(); }}, talk ? '말풍선 끄기' : '말풍선 켜기'));
+  const toggles = el('div', {className: 'tools'}, el('button', {className: 'more', onclick: () => { zoom = true; draw(); }}, '크게 보기'), el('button', {className: 'more', ariaPressed: String(talk), onclick: () => { talk = !talk; draw(); }}, talk ? '말풍선 끄기' : '말풍선 켜기'), el('button', {className: 'more', ariaPressed: String(vp), onclick: () => { vp = !vp; draw(); }}, vp ? '매물대 끄기' : '매물대 켜기'));
   const lineText = ln => { const x = ln.x, [nm] = SG[x.kind]; return t('li', `${nm}: ${md(x.from[0])}부터 ${x.touch.length}번 닿은 선이에요. 한 달에 ${pc(x.slope)}씩 ${x.slope >= 0 ? '올라가요' : '내려가요'}. ${x.broken ? `${md(x.broken)} 마감 가격이 ${x.kind === 'resist' ? '이 선을 위로 넘었어요' : '이 선 아래로 내려갔어요'}.` : `지금 이 선은 마감 가격보다 ${pc(x.now / 1000 - 1)} ${x.now >= 1000 ? '위' : '아래'}에 있어요.`}`); };
   const ci = cmp ? K.d.indexOf(cmp) : -1, P = ci >= 0 ? HIST?.T[cmp]?.[sym] : null;
   const dates = HIST ? Object.keys(HIST.T).filter(d => d < K.d[N - 1] && K.d.includes(d) && HIST.T[d][sym]).reverse().slice(0, 40) : [];
