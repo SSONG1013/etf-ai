@@ -143,3 +143,8 @@ button.rrow{width:100%;text-align:left;font:inherit}button.rrow.on{background:va
 .cbox{position:relative}.zbar{position:absolute;top:2px;right:2px;z-index:2;display:flex;gap:4px;margin:0;grid-template-columns:none}.zbar button{width:34px;min-height:34px;padding:0;font-size:18px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);opacity:.92}
 .zview .tip{margin:6px 0 0}
 .bars.wide>div{grid-template-columns:110px 1fr 56px}
+
+/* AI 판단 게이지 */
+.judge{border-top:4px solid var(--ink)}.gauge{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:10px 0}.gauge span{text-align:center;font-size:13px;padding:8px 2px;border-radius:6px;background:var(--pn2);color:var(--mut)}
+.gauge .on{color:#fff;font-weight:700}.gauge .on.g0{background:var(--dn)}.gauge .on.g1{background:var(--dn);opacity:.75}.gauge .on.g2{background:var(--mut)}.gauge .on.g3{background:var(--up);opacity:.75}.gauge .on.g4{background:var(--up)}
+.verdict.small{font-size:16px}.jrow span{flex:1}.jrow .bdg{flex:none;align-self:center}.dimr{opacity:.75}.hit{margin-top:10px;padding-top:6px;border-top:1px solid var(--ln)}

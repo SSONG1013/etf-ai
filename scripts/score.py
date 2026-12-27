@@ -31,7 +31,7 @@ def score(folder, series):
     pos = {s: {d: i for i, d in enumerate(v[0])} for s, v in series.items()}
     for h in H:
         ai = base = news = n = 0
-        idx, by, first = [], {}, None  # by: 종목별 [채점 수, 맞힌 수]. 50%보다 높게 말했는데 올랐거나, 낮게 말했는데 내렸으면 맞힘
+        idx, by, first, gauge = [], {}, None, {}  # by: 종목별 [채점 수, 맞힌 수]. 50%보다 높게 말했는데 올랐거나, 낮게 말했는데 내렸으면 맞힘
         for a in runs:
             for s, f in a["funds"].items():
                 i, c, o = pos[s].get(a["date"]), series[s][1], f["outlook"]["h"].get(str(h))
@@ -42,11 +42,14 @@ def score(folder, series):
                 if o["up"] != 50:
                     b = by.setdefault(s, [0, 0])
                     b[0], b[1] = b[0] + 1, b[1] + ((o["up"] > 50) == y)
+                if abs(o["up"] - 50) >= 5:  # 게이지가 약한 상승 이상·약한 하락 이하였던 판단만
+                    b = gauge.setdefault(s, [0, 0])
+                    b[0], b[1] = b[0] + 1, b[1] + ((o["up"] > 50) == y)
                 news += ((o["base"] + o.get("news", 0)) / 100 - y) ** 2
                 idx.append(i if s == "QQQ" else -1)
         ep = independent(sorted(i for i in idx if i >= 0), h)
         first = next((a["date"] for a in runs if str(h) in a["funds"]["QQQ"]["outlook"]["h"]), None)
-        res["up"][str(h)] = {"n": n, "ep": ep, "ai": ai / n if n else None, "base": base / n if n else None, "news": news / n if n else None, "by": by, "first": first}
+        res["up"][str(h)] = {"n": n, "ep": ep, "ai": ai / n if n else None, "base": base / n if n else None, "news": news / n if n else None, "by": by, "gauge": gauge, "first": first}
     ok = n = 0
     cby = {}
     for a in runs:

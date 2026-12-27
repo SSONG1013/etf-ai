@@ -73,7 +73,7 @@ def run(bars):
                 ev["ret"] = round(C[b + H] / C[b] - 1, 4)
             events.append(ev)
     # 평소: 표본일의 21·63일 뒤 오른 비율
-    base = {h: sum(C[i + h] > C[i] for i in samples if i + h < len(C)) / max(1, sum(1 for i in samples if i + h < len(C))) for h in (21, 63)}
+    base = {h: sum(C[i + h] > C[i] for i in samples if i + h < len(C)) / max(1, sum(1 for i in samples if i + h < len(C))) for h in (5, 21, 63, 126, 252)}  # 평소: 아무 날에나 샀을 때 h일 뒤 오른 비율
     brk = {}
     for kind, side in (("resist", 1), ("support", -1)):
         ev = [e for e in events if e["kind"] == kind and "up" in e]

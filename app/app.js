@@ -301,7 +301,7 @@ function scoreAI(keep = () => true) {
     t('p', '사례가 적을 때의 일치 비율은 우연일 수 있어요. 줄을 누르면 일치 기준이 나와요.', 'mut')];
 }
 /* 신뢰도 배지(판정 기준은 scripts/chartbt.py에 고정) */
-const BG = {ok: ['✅ 통과', 'okb'], diff: ['평소와 달랐어요', ''], ref: ['◻ 참고용', ''], few: ['⋯ 사례 부족', ''], bad: ['⚠ 통념과 반대', 'badb']}, bdg = g => t('span', (BG[g] || BG.few)[0], 'bdg ' + (BG[g] || BG.few)[1]);
+const BG = {mid: ['■ 신호 없음', ''], ok: ['✅ 통과', 'okb'], diff: ['평소와 달랐어요', ''], ref: ['◻ 참고용', ''], few: ['⋯ 사례 부족', ''], bad: ['⚠ 통념과 반대', 'badb']}, bdg = g => t('span', (BG[g] || BG.few)[0], 'bdg ' + (BG[g] || BG.few)[1]);
 const STG = {wait: '확인 대기', back: '되돌아옴(가짜 돌파)', thin: '애매함(선 가까이 머묾)', ok: '확인됨', weak: '확인됨(거래량 약함)'};
 /* 돌파한 날 앞뒤 1거래일 안의 관련 기사(그 종목에 비중이 있는 산업이나 시장 전체, 좋음·나쁨 판정이 있는 것) */
 function newsNear(K, d) { const T = D.T; if (!T) return []; const i = K.d.indexOf(d), lo = K.d[Math.max(0, i - 1)] || d, hi = K.d[Math.min(K.d.length - 1, i + 1)] || d;
@@ -524,6 +524,46 @@ function candle(m) {
             cmp ? el('button', {className: 'more', onclick: () => { cmp = ''; draw(); }}, '비교 끄기') : null] : t('p', '아직 비교할 과거 그림이 없어요. 그림은 매일 마감 뒤 기록돼요.', 'mut')),
     big];
 }
+/* AI 판단: '앞으로' 고른 기간의 최종 오를 확률로 5단계 게이지, 평소와 비교, 차트 근거 점수판, 어느 기준선에 먼저 닿을지 */
+const GAUGE = [[35, '하락'], [45, '약한 하락'], [55, '중립'], [65, '약한 상승'], [101, '상승']], gaugeOf = p => GAUGE.findIndex(([v]) => p < v);
+/* 같은 씨앗을 쓰는 난수: 화면을 다시 그려도 숫자가 바뀌지 않게 */
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const HITS = {};
+function firstHit(up, dn, h, sd, mu, n = 20000) {
+  const key = [up, dn, h, sd, mu].map(v => v.toFixed(5)).join(); if (HITS[key]) return HITS[key];
+  const r = rng(7); let a = 0, b = 0;
+  for (let k = 0; k < n; k++) { let x = 0; for (let d = 0; d < h; d++) { const z = Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r()); x += mu - sd * sd / 2 + sd * z; if (x >= up) { a++; break; } if (x <= dn) { b++; break; } } }
+  return (HITS[key] = [a / n, b / n, 1 - (a + b) / n]);
+}
+function judgeBox(m) {
+  const h = String(fwd || 21), hn = FWD.find(z => z[0] === +h)[1], Lh = D.L.funds[sym].outlook.h[h], Mh = m.outlook?.[h];
+  const p = Lh?.up ?? (Mh ? Math.round(Mh.up * 100) : null); if (p == null) return null;
+  const CB = D.M.chartbt?.[sym], base = CB?.base?.[h] != null ? Math.round(CB.base[h] * 100) : null, gi = gaugeOf(p);
+  const rel = base == null ? null : p - base >= 5 ? '평소보다 강해요' : p - base <= -5 ? '평소보다 약해요' : '평소와 비슷해요';
+  /* 근거 점수판 */
+  const G = m.signals, w = G?.now, rows = [], gmap = {ok: 'ok', weak: 'ref', bad: 'bad', mid: 'mid', few: 'few'}, arrow = (v, b) => v > b + .03 ? '▲' : v < b - .03 ? '▼' : '■';
+  if (w) for (const k of Object.keys(SIG)) { const x = w[k]; rows.push([SIG[k][0], SIG[k][1][x.state] || '보통', x.state === 'up' ? '▲' : x.state === 'down' ? '▼' : '■', gmap[x.grade], `한 달 뒤 오른 비율 ${pct0(x.h21.up)} (평소 ${pct0(G.base.h21.up)})`]); }
+  const S = m.candle ? story(m, fwd) : null, past = S?.calls.find(c => c.k === 'past');
+  if (past && CB) { const st = CB.breaks[past.kind]?.[past.stage === 'wait' ? 'all' : past.stage]; if (st) rows.push([`${md(past.d)} 추세선 돌파`, STG[past.stage], arrow(st.up.p, st.up.base), st.up.grade, `21일 뒤 오른 비율 ${pct0(st.up.p)} (평소 ${pct0(st.up.base)})`]); }
+  const shp = CB?.shapes?.[m.candle?.shape.id]?.['21']; if (shp?.n) rows.push(['지금 모양', m.candle.shape.name, arrow(shp.p, shp.base), shp.grade, `한 달 뒤 오른 비율 ${pct0(shp.p)} (평소 ${pct0(shp.base)})`]);
+  const cnt = s => rows.filter(r => r[2] === s).length, passed = rows.filter(r => r[3] === 'ok');
+  const pu = passed.filter(r => r[2] === '▲').length, pd = passed.filter(r => r[2] === '▼').length;
+  const concl = `${hn} 뒤 오를 확률은 ${p}%라 '${GAUGE[gi][1]}' 쪽이에요.${rel ? ` 평소(${base}%)${rel === '평소와 비슷해요' ? '와 비슷해요' : rel.replace('평소', '')}.` : ''} ${passed.length ? `과거 성적을 통과한 차트 근거 ${passed.length}개 중 ${pu}개는 위, ${pd}개는 아래를 가리켜요.` : '과거 성적을 통과한 차트 근거가 없어서, 차트만으로는 오를지 내릴지 정하지 않아요.'}`;
+  /* 어느 기준선에 먼저 닿을까 */
+  let hit = null;
+  if (S && (S.up[0] || S.dn[0])) { const U = S.up[1] || S.up[0], Dn = S.dn[1] || S.dn[0], fan = (m.fan || []).find(q => q[0] === 252), mu = fan ? Math.log(fan[3] / 1000) / 252 : .0004, sd = m.vol20 / Math.sqrt(252);
+    const hh = Math.min(+h, 252), [a, b, c] = firstHit(U ? Math.log(U.v / 1000) : 9, Dn ? Math.log(Dn.v / 1000) : -9, hh, sd, mu), lu = U ? U.v / 1000 - 1 : null, ld = Dn ? 1 - Dn.v / 1000 : null;
+    hit = el('div', {className: 'hit'}, t('p', `앞으로 ${hn} 안에 어디에 먼저 닿을까요?`, 'ech'), U && row(`① ${S.up[1] ? '다음 멈출 곳' : '넘을 선'} ${U.usd}에 먼저`, `${Math.round(a * 100)}%`, 'up'), Dn && row(`③ ${S.dn[1] ? '다음 멈출 곳' : '깨질 선'} ${Dn.usd}에 먼저`, `${Math.round(b * 100)}%`, 'dn'), c > .005 ? row('둘 다 안 닿음', `${Math.round(c * 100)}%`) : null,
+      t('p', `${lu != null && ld != null ? (Math.abs(lu - ld) > .005 ? `${lu < ld ? U.usd : Dn.usd}가 지금 가격에 더 가까워서(${U.usd} ${pc(lu)}, ${Dn.usd} ${pc(-ld)}) 그쪽이 높게 나와요. ` : '') : ''}지금 흔들림 크기(하루 약 ${(sd * 100).toFixed(1)}%)로 2만 번 흉내 낸 결과라, 오른다·내린다는 판단과는 달라요.`, 'mut')); }
+  const sc = D.M.score?.up?.[h], gs = sc?.gauge?.[sym];
+  return sec('card1 judge', el('div', {className: 'hd'}, t('h2', `AI 판단 (${hn} 뒤)`), t('span', GAUGE[gi][1], 'jd')),
+    el('div', {className: 'gauge', role: 'img', ariaLabel: `${GAUGE[gi][1]}`}, GAUGE.map(([, l], k) => t('span', l, k === gi ? 'on g' + k : 'g' + k))),
+    t('p', concl, 'verdict small'),
+    el('details', {}, t('summary', `근거 점수판 · ▲${cnt('▲')} ▼${cnt('▼')} ■${cnt('■')} · 통과 ${passed.length}개`), rows.map(([a, b, ar, g, note]) => el('div', {className: 'row jrow' + (g === 'ok' ? '' : ' dimr')}, el('span', {}, t('b', ar + ' '), a, t('small', ` · ${b}`), el('br'), t('small', note)), bdg(g))),
+      t('p', '과거 성적을 통과한(✅) 근거만 판단에 써요. 나머지는 모양을 이해하는 데만 쓰세요. 게이지는 최종 오를 확률로 정해요: 65% 이상 상승, 55~65% 약한 상승, 45~55% 중립, 35~45% 약한 하락, 35% 미만 하락.', 'mut')),
+    hit, t('p', gs?.[0] ? `이 기간 게이지 판단 성적: ${gs[0]}번 중 ${gs[1]}번 맞음 (중립은 빼고 셌어요)` : sc?.first ? `이 기간 게이지 판단은 ${later(sc.first, +h)}부터 채점돼요.` : '이 기간 판단은 다음 분석부터 기록돼요.', 'mut'),
+    t('p', '판단은 사거나 팔라는 뜻이 아니에요.', 'mut'));
+}
 /* 차트 결론 카드: 지난 일과 세 갈래 기준선으로 한두 문장. 숫자는 story()가 지표에서 고른 값 */
 function chartHead(m, c) {
   if (!m.candle) return head(`${sym} 차트 결론`, c.verdict, [['한 달 흐름', LEAN[c.lean]], ['200일 평균 대비', pc(m.gap200), dir(m.gap200)]]);
@@ -537,6 +577,7 @@ function chart() {
   const wild = m.vol20 / m.vol1y, avg = N / (1 + m.gap200), zone = (a, l) => a.length ? a.slice(0, 2).map(([p, n], i) => row(`${l} ${i + 1}`, `${won(N * (1 + p))}, ${pc(p)}, ${n}번`)) : [row(l, '1년 안에는 없음')], z = m.support[0] || m.resist[0], G = m.signals, w = G?.now, ok = w ? Object.values(w).filter(x => x.grade === 'ok').length : 0, rl = m.real, usdb = v => usd(v * unit()), wm = rl.price / rl.was.m1 - 1, pk = rl.price / rl.peak[1] - 1;
   return [
     chartHead(m, c),
+    judgeBox(m),
     sec('', t('h2', '캔들 차트'), t('p', `${md(D.M.date)} 미국 마감 ${usd(rl.price)}${D.M.krw?.rate ? ` (${krw(rl.price)})` : ''} · 하루 ${pc(rl.price / rl.was.d1 - 1, 2)}`, 'mut'),
       m.candle ? candle(m) : !CH ? (loadChart(), t('p', '차트를 불러오는 중이에요…', 'mut')) : m.shape ? [el('div', {className: 'seg two', role: 'group', ariaLabel: '기간'}, SPAN.map(([k, l]) => el('button', {ariaPressed: String(span === k), onclick: () => { span = k; draw(); }}, l))), figure(m)] : t('p', '그림 자료를 준비하는 중이에요.', 'mut')),
     shut(fanBox(m), '자세히'),
