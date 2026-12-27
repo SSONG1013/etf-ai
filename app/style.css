@@ -153,3 +153,4 @@ button.rrow{width:100%;text-align:left;font:inherit}button.rrow.on{background:va
 .evl{stroke:#9c6ade;stroke-width:1.2;stroke-dasharray:2 3}.evl.fomc{stroke:#9c6ade;stroke-width:1.6}svg text.evt{font-size:10px;fill:#9c6ade;font-weight:700;paint-order:stroke;stroke:var(--pn);stroke-width:3px}
 .evn{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--pn2);font-size:14px}.qbar{background:#fff3cd;color:#5c4400;padding:10px 16px}
 @media(prefers-color-scheme:dark){.qbar{background:#3b2f00;color:#ffe08a}}
+.it.sc .row{flex-wrap:wrap}.it.sc .row span{flex:1 1 55%;min-width:150px}.it.sc .row b{margin-left:auto}
