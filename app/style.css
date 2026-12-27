@@ -131,3 +131,15 @@ svg text.chipt.o.up{fill:var(--up)}svg text.chipt.o.dn{fill:var(--dn)}.chip.now+
 .tagl{fill:none;stroke-width:1}.tagl.up{stroke:var(--up)}.tagl.dn{stroke:var(--dn)}.tagl.now{stroke:var(--ink)}
 .zlg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin:6px 0 2px}.zk{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}.zk.u{background:var(--up);opacity:.35}.zk.m{background:var(--mut);opacity:.45}.zk.d{background:var(--dn);opacity:.35}.zlg .shp{color:var(--ink);font-weight:700}
 button.rrow{width:100%;text-align:left;font:inherit}button.rrow.on{background:var(--pn2)}
+
+/* 공통: 좋음·나쁨은 색 없이 기호로 */
+.pos,.neg{color:var(--ink);font-weight:700}.jd.pos,.jd.neg{color:var(--ink)}.today{margin-top:10px;padding-top:8px;border-top:1px solid var(--ln);line-height:1.5}
+.ctlrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ctlrow .seg{flex:1;min-width:180px;margin:4px 0}.ctlrow .per{flex:none}.foot{padding-top:6px;padding-bottom:6px}
+
+/* 전망 막대그림 */
+.hzb{display:block;margin:10px 0 2px;max-width:100%}.hzr{fill:var(--s1);opacity:.45}.hzr.m{opacity:.85}.hzw{stroke:var(--ink);stroke-width:2;opacity:.55}svg text.hzl{font-size:13px;fill:var(--mut)}svg text.hzl.m{fill:var(--ink);font-weight:700}svg text.hzv{font-size:13px;fill:var(--ink);font-weight:700}
+
+/* 차트: 확대 버튼은 차트 모서리에 작게 */
+.cbox{position:relative}.zbar{position:absolute;top:2px;right:2px;z-index:2;display:flex;gap:4px;margin:0;grid-template-columns:none}.zbar button{width:34px;min-height:34px;padding:0;font-size:18px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);opacity:.92}
+.zview .tip{margin:6px 0 0}
+.bars.wide>div{grid-template-columns:110px 1fr 56px}

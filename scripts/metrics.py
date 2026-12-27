@@ -165,6 +165,10 @@ def main():
     m["chartlog"] = trend.score(tlog, bars)  # 지난 그림 채점
     m["chartbt"] = {s: chartbt.run(bars[s]) for s in chartbt.SYMS if len(bars[s]) > chartbt.START + 300}  # 돌파·모양의 과거 성적
     m["fan"] = fan.score(flog, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
+    # 캔들 차트와 그 성적은 차트 탭을 열 때만 받도록 따로 둔다(첫 화면을 가볍게)
+    chart = {"date": m["date"], "funds": {s: f.pop("candle") for s, f in m["funds"].items() if "candle" in f},
+             "chartbt": m.pop("chartbt", None), "chartlog": m.pop("chartlog", None)}
+    (ROOT / "data" / "chart.json").write_text(json.dumps(chart, ensure_ascii=False, separators=(",", ":")), "utf-8")
     out.write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
     print("지표 갱신", m["date"])
 
