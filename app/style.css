@@ -124,3 +124,10 @@ svg text.chipt.s{font-size:10.5px}svg text.chipt.b{font-size:12px}svg text.bbt.s
 .bdg{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border:1px solid var(--ln);border-radius:10px;white-space:nowrap;color:var(--mut)}.bdg.okb{color:var(--ac);border-color:var(--ac)}.bdg.badb{color:#e8890c;border-color:#e8890c}
 .trust{margin-top:12px}.trust>summary{gap:8px}.trust h3{margin:14px 0 4px}.trust .row>span:first-child{flex:1}.trust .row .bdg{flex:none;align-self:center}.bdgs{display:grid;gap:6px;font-size:14px;color:var(--mut)}
 .it.sc summary{padding:4px 0}.it.sc summary::after{display:none}.it.sc .row span{color:var(--ink)}
+
+/* 가격축 이름표 */
+.chip.now{fill:var(--ink)}.chip.r1,.chip.r2{fill:var(--pn);stroke-width:1.4;opacity:1}.chip.up.r1,.chip.up.r2{stroke:var(--up)}.chip.dn.r1,.chip.dn.r2{stroke:var(--dn)}
+svg text.chipt.o.up{fill:var(--up)}svg text.chipt.o.dn{fill:var(--dn)}.chip.now+text{fill:var(--pn)}
+.tagl{fill:none;stroke-width:1}.tagl.up{stroke:var(--up)}.tagl.dn{stroke:var(--dn)}.tagl.now{stroke:var(--ink)}
+.zlg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin:6px 0 2px}.zk{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}.zk.u{background:var(--up);opacity:.35}.zk.m{background:var(--mut);opacity:.45}.zk.d{background:var(--dn);opacity:.35}.zlg .shp{color:var(--ink);font-weight:700}
+button.rrow{width:100%;text-align:left;font:inherit}button.rrow.on{background:var(--pn2)}
