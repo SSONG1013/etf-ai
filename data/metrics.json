@@ -1,6 +1,6 @@
 {
  "date": "2026-12-24",
- "made": "2026-12-27T07:15Z",
+ "made": "2026-12-27T08:38Z",
  "funds": {
   "QQQ": {
    "ret": {
@@ -4055,7 +4055,7 @@
         "up": 0.6274
        },
        "down": {
-        "grade": "bad",
+        "grade": "weak",
         "n": 2067,
         "ep": 203,
         "up": 0.7421
@@ -6105,30 +6105,93 @@
     "QQQ": [
      6,
      3,
-     5
+     5,
+     3
     ],
     "QLD": [
      6,
      3,
-     5
+     5,
+     3
     ],
     "TQQQ": [
      6,
      3,
-     5
+     5,
+     3
     ],
     "SPY": [
      6,
      4,
-     5
+     5,
+     4
     ],
     "AIQ": [
      6,
      3,
-     6
+     6,
+     3
     ]
    }
   }
+ },
+ "quality": {
+  "date": "2026-12-24",
+  "status": "ok",
+  "checks": [
+   {
+    "k": "dup",
+    "name": "같은 날짜가 두 번 있는지",
+    "ok": true,
+    "level": "fail",
+    "note": "없음"
+   },
+   {
+    "k": "holiday",
+    "name": "주말·휴장일 막대(자동으로 걸러냄)",
+    "ok": true,
+    "level": "warn",
+    "note": "없음"
+   },
+   {
+    "k": "dates",
+    "name": "종목끼리 거래일이 같은지(최근 1년)",
+    "ok": true,
+    "level": "warn",
+    "note": "같아요"
+   },
+   {
+    "k": "repeat",
+    "name": "같은 값이 그대로 반복된 날",
+    "ok": true,
+    "level": "warn",
+    "note": "없음"
+   },
+   {
+    "k": "jump",
+    "name": "하루에 너무 크게 움직인 날",
+    "ok": true,
+    "level": "warn",
+    "note": "없음"
+   },
+   {
+    "k": "vol0",
+    "name": "거래량이 0인 날",
+    "ok": true,
+    "level": "warn",
+    "note": "없음"
+   },
+   {
+    "k": "adj",
+    "name": "실제 가격과 수정 가격이 갑자기 어긋난 날",
+    "ok": true,
+    "level": "warn",
+    "note": "없음"
+   }
+  ],
+  "n30": 1,
+  "ok30": 1,
+  "clean30": 1
  },
  "aid": {
   "since": "2026-12-16",
