@@ -12,10 +12,12 @@ import aid
 import fan
 import gap
 import longrec
+import market_day
 import mc
 import outlook
 import signals
 import ta
+import trend
 from score import score, score_open
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +35,8 @@ def bars_of(sym, token):
     rows = get(f"https://api.tiingo.com/tiingo/daily/{sym.lower()}/prices?startDate=1993-01-01",
                {"Authorization": "Token " + token, "Content-Type": "application/json"})
     out, cut = [], 1.0
-    for r in reversed([r for r in rows if r.get("adjClose")]):  # 마지막 칸은 그날 실제 종가. 주식 분할만 맞추고 분배금은 빼지 않는다
+    rows = [r for r in rows if r.get("adjClose") and market_day.trades(date.fromisoformat(r["date"][:10]))]  # 휴장일에 잘못 붙은 막대는 버린다
+    for r in reversed(rows):  # 마지막 칸은 그날 실제 종가. 주식 분할만 맞추고 분배금은 빼지 않는다
         out.append([r["date"][:10], r["adjOpen"], r["adjHigh"], r["adjLow"], r["adjClose"], r.get("adjVolume") or 0, r["close"] / cut])
         cut *= r.get("splitFactor") or 1
     return out[::-1]
@@ -120,7 +123,7 @@ def fund(sym, bars, look):
             "real": real(bars), "shape": shape(bars, m200), "power": ta.power(c), "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
             "past": a["past"], "signals": signals.build(bars), "aid": aid.build(bars), "splits": splits(c), "dca": dca(c, [b[0] for b in bars]),
-            "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True)}
+            "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True), "candle": trend.analyse(bars)}
 
 
 def build(bars, fx, pre=None, since=None):
@@ -156,7 +159,9 @@ def main():
     m = build(bars, fx, *longrec.load(get, token, {s: ([b[0] for b in v],) for s, v in bars.items()}))
     log = aid.record(m["date"], {s: f["aid"]["state"] for s, f in m["funds"].items()})
     m["aid"] = aid.score(log, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
-    m["fan"] = fan.score(fan.record(m["date"], {s: f["fan"] for s, f in m["funds"].items()}), {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
+    flog = fan.record(m["date"], {s: f["fan"] for s, f in m["funds"].items()})
+    trend.record(bars, list(flog))  # 비교용: 범위를 기록한 날마다 그날의 추세선도 남긴다
+    m["fan"] = fan.score(flog, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     out.write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
     print("지표 갱신", m["date"])
 

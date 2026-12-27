@@ -1,0 +1,152 @@
+# -*- coding: utf-8 -*-
+"""캔들 차트 그림: 일봉, 50·200일 평균, 고점·저점을 이은 추세선과 모양을 계산한다.
+
+선은 사람이 아니라 이 규칙이 매일 똑같이 긋는다. AI는 그 위에 설명만 쓴다.
+- 꺾인 자리(고점·저점): 앞뒤 5거래일 안에서 가장 높거나 낮은 날
+- 추세선 후보: 최근 꺾인 자리 두 곳을 이은 선(로그 가격). 두 점 사이에 종가가 선을 넘으면 버린다
+- 닿은 횟수: 다른 꺾인 자리가 선에서 '보통 하루 폭'의 0.6배 안에 있으면 닿은 것으로 센다
+- 돌파: 마지막으로 닿은 뒤 종가가 선을 그 폭보다 크게 넘은 첫날. 30거래일보다 오래전에 넘은 선은 버린다
+- 모양: 남은 두 선의 기울기(한 달 기준)로 고른다
+값은 마지막 종가를 1000으로 본 값과 날짜로 적는다. 앞으로의 연장은 앱이 한 달(21거래일)까지만 그린다.
+과거 성적으로 효과가 확인된 것이 아니므로 확률 계산에는 쓰지 않는다."""
+import json
+import math
+from pathlib import Path
+
+DAYS = 260      # 앱에 보낼 일봉 수(약 1년)
+WING = 5        # 꺾인 자리를 찾는 앞뒤 폭
+LOOK = 10       # 추세선 후보로 쓸 최근 꺾인 자리 수
+FRESH = 120     # 추세선의 두 번째 점은 최근 이 거래일 안이어야 한다
+STALE = 30      # 이보다 오래전에 넘은 선은 버린다
+FLAT = .01      # 한 달 기울기가 이보다 작으면 평평하다고 본다
+REACH = 21      # 앞으로 이어 그릴 최대 거래일
+LOG = Path(__file__).resolve().parent.parent / "data" / "trend_log.json"
+
+
+def sma(c, n):
+    out, s = [None] * len(c), 0.0
+    for i, v in enumerate(c):
+        s += v - (c[i - n] if i >= n else 0)
+        if i >= n - 1:
+            out[i] = s / n
+    return out
+
+
+def actual(bars):
+    """bars: [날짜, 수정 시가, 고가, 저가, 종가, 거래량, 실제 종가] -> 실제 가격 기준 시가·고가·저가·종가"""
+    out = []
+    for b in bars:
+        k = b[6] / b[4] if b[4] else 1.0  # 분배금 수정을 되돌려 화면의 실제 가격과 맞춘다
+        out.append((b[0], b[1] * k, b[2] * k, b[3] * k, b[6], b[5]))
+    return out
+
+
+def pivots(H, L, wing=WING):
+    hi = [i for i in range(wing, len(H) - wing) if H[i] == max(H[i - wing:i + wing + 1])]
+    lo = [i for i in range(wing, len(L) - wing) if L[i] == min(L[i - wing:i + wing + 1])]
+    return hi, lo
+
+
+def best_line(P, C, piv, up, tol, n):
+    """up=True면 고점을 이은 저항선, False면 저점을 이은 지지선."""
+    s = 1 if up else -1
+    cand = piv[-LOOK:]
+    best = None
+    for a in range(len(cand)):
+        for b in range(a + 1, len(cand)):
+            i, j = cand[a], cand[b]
+            if j - i < 10 or j < n - FRESH:
+                continue
+            k = (P[j] - P[i]) / (j - i)
+            f = lambda t: P[i] + k * (t - i)
+            if any(s * (C[t] - f(t)) > tol for t in range(i, j + 1)):
+                continue  # 두 점 사이에서 종가가 선을 넘었다
+            touch = [t for t in piv if t >= i and abs(P[t] - f(t)) <= tol]
+            last = max(touch)
+            brk = next((t for t in range(last + 1, n) if s * (C[t] - f(t)) > tol), None)
+            if brk is not None and brk < n - STALE:
+                continue
+            score = len(touch) * 10 + j / n * 5 + (j - i) / n * 3
+            if best is None or score > best[0]:
+                best = (score, i, k, touch, brk)
+    return best
+
+
+def analyse(bars):
+    """마지막 날 기준 그림. bars는 metrics의 일봉 전체."""
+    a = actual(bars)
+    adj = [b[4] for b in bars]
+    m50, m200 = sma(adj, 50), sma(adj, 200)
+    a, m50, m200 = a[-DAYS:], m50[-DAYS:], m200[-DAYS:]
+    adj = adj[-DAYS:]
+    n, last, alast = len(a), a[-1][4], adj[-1]
+    d, O, H, L, C, V = zip(*a)
+    rel = lambda v: round(v / last * 1000, 1)
+    lg = lambda xs: [math.log(x) for x in xs]
+    LH, LL, LC = lg(H), lg(L), lg(C)
+    rng = sorted(math.log(h / l) for h, l in zip(H[-60:], L[-60:]))
+    tol = .6 * rng[len(rng) // 2]
+    hi, lo = pivots(H, L)
+    lines = []
+    for up, piv, P in ((True, hi, LH), (False, lo, LL)):
+        b = best_line(P, LC, piv, up, tol, n)
+        if not b:
+            continue
+        _, i, k, touch, brk = b
+        f = lambda t: math.exp(P[i] + k * (t - i))
+        end = brk if brk is not None else n - 1
+        lines.append({"kind": "resist" if up else "support", "from": [d[i], rel(f(i))], "to": [d[end], rel(f(end))],
+                      "slope": round(math.exp(k * 21) - 1, 4),  # 한 달(21거래일) 동안 선이 오르내리는 비율
+                      "touch": [[d[t], rel(H[t] if up else L[t])] for t in touch],
+                      "broken": d[brk] if brk is not None else None,
+                      "now": rel(f(n - 1))})  # 오늘 자리에서의 선 높이(넘은 선은 참고용)
+    year = sum(V) / len(V) or 1
+    return {"d": list(d), "o": [rel(x) for x in O], "h": [rel(x) for x in H], "l": [rel(x) for x in L], "c": [rel(x) for x in C],
+            "m50": [round(x / alast * 1000, 1) if x else None for x in m50], "m200": [round(x / alast * 1000, 1) if x else None for x in m200],
+            "v": [round(x / year * 100) for x in V], "lines": lines, "shape": kind(lines), "reach": REACH, "tol": round(tol, 4)}
+
+
+def kind(lines):
+    """두 선의 기울기와 돌파 여부로 지금 모양을 고른다."""
+    r = next((x for x in lines if x["kind"] == "resist"), None)
+    s = next((x for x in lines if x["kind"] == "support"), None)
+    if r and r["broken"]:
+        return {"id": "up_break", "name": "저항선을 위로 넘음", "date": r["broken"]}
+    if s and s["broken"]:
+        return {"id": "down_break", "name": "지지선을 아래로 깸", "date": s["broken"]}
+    if not (r and s):
+        return {"id": "one", "name": "선이 하나뿐이라 모양을 정하지 않음"} if (r or s) else {"id": "none", "name": "뚜렷한 추세선 없음"}
+    a, b = r["slope"], s["slope"]
+    if abs(a) <= FLAT and abs(b) <= FLAT:
+        return {"id": "box", "name": "박스(옆으로 흐름)"}
+    if a < -FLAT / 2 and b > FLAT / 2:
+        return {"id": "tri", "name": "삼각형으로 좁아짐"}
+    if a > FLAT and b > FLAT:
+        return {"id": "upch", "name": "오르는 통로"}
+    if a < -FLAT and b < -FLAT:
+        return {"id": "dnch", "name": "내리는 통로"}
+    if a - b > FLAT:
+        return {"id": "wide", "name": "넓어지는 모양"}
+    return {"id": "mixed", "name": "좁아지는 모양"}
+
+
+def snap(g):
+    """비교용 기록: 그날의 선과 모양만(일봉은 빼고)"""
+    return {"d": g["d"][-1], "lines": g["lines"], "shape": g["shape"]}
+
+
+def record(series_bars, days):
+    """그날그날 그린 선을 남긴다. 기록이 없는 날은 그날까지의 자료만으로 다시 계산해 채운다."""
+    log = json.loads(LOG.read_text("utf-8")) if LOG.exists() else {}
+    for day in sorted(set(days)):
+        if day in log:
+            continue
+        row = {}
+        for s, bars in series_bars.items():
+            cut = [b for b in bars if b[0] <= day]
+            if cut and cut[-1][0] == day and len(cut) > 260:
+                row[s] = snap(analyse(cut))
+        if row:
+            log[day] = row
+    LOG.write_text("{\n" + ",\n".join(f'"{d}":{json.dumps(v, ensure_ascii=False, separators=(",", ":"))}' for d, v in sorted(log.items())) + "\n}\n", "utf-8")
+    return log
