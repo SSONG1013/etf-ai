@@ -83,3 +83,12 @@ dl{margin:0 0 14px;padding:4px 14px 12px;background:var(--pn2);border-radius:10p
 .hzs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0}.hzs div{background:var(--pn2);border-radius:8px;padding:6px 2px;text-align:center}.hzs small{display:block;font-size:12px}.hzs b{font-size:17px}.hzs .main{box-shadow:inset 0 0 0 1px var(--ac)}.hzs .main b{font-size:19px}
 section.fold{padding-top:4px;padding-bottom:4px}.fold>details{border-top:0;margin-top:0}.fold>details>summary .row span{color:var(--ink);font-weight:600}.fold>details>summary .row{padding:6px 0}
 .sub{padding-bottom:4px}.sub h3{margin:0}
+
+/* 말풍선과 크게 보기 */
+.bbx{fill:var(--pn);fill-opacity:.94;stroke-width:1.4}.bbx.up{stroke:var(--up)}.bbx.dn{stroke:var(--dn)}.bbx.mid{stroke:var(--mut)}.bbx.past{stroke:#e8890c}
+.bbl{stroke-width:1.2}.bbl.up,.bbd.up{stroke:var(--up);fill:var(--up)}.bbl.dn,.bbd.dn{stroke:var(--dn);fill:var(--dn)}.bbl.mid,.bbd.mid{stroke:var(--mut);fill:var(--mut)}.bbl.past,.bbd.past{stroke:#e8890c;fill:#e8890c}
+svg text.bbt{fill:var(--ink);font-weight:500}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tools .more{margin-top:6px}
+.easy{margin-top:12px;padding:12px 14px;background:var(--pn2);border-radius:10px}.easy h3{margin:0 0 6px}.easy p{margin:8px 0;line-height:1.55}.easy .ec{padding-left:10px;border-left:3px solid var(--mut)}.easy .ec.up{border-color:var(--up)}.easy .ec.dn{border-color:var(--dn)}.easy .ec.past{border-color:#e8890c}
+.zoom{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:8px 12px 24px}.zh{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-8px;background:var(--bg);padding:8px 0;z-index:1}.zh b{font-size:17px}.zoom .seg{max-width:none}
+body.noscroll{overflow:hidden}
