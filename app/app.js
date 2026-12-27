@@ -299,11 +299,15 @@ function bubbles(g, S, X, Y, box, big) { /* 큰 창이라도 폭이 좁으면 �
   const wide = big && box.r - box.l >= 560; big = wide; const fs = big ? 13 : 11, lh = fs * 1.35, pad = 7, maxW = big ? Math.min(420, (box.r - box.l) * .5) : (box.r - box.l) * .9;
   const wrap = s => { if (!big) return [s]; const out = []; let cur = ''; for (const w of s.split(' ')) { const nx = cur ? cur + ' ' + w : w; if (tw(nx, fs) > maxW - pad * 2 && cur) { out.push(cur); cur = w; } else cur = nx; } return [...out, cur]; };
   const items = S.calls.map(c => { const ls = wrap(big ? c.long : c.short); return {c, ls, w: Math.min(box.r - box.l, Math.max(...ls.map(l => tw(l, fs))) + pad * 2), h: ls.length * lh + 8, ax: c.i != null ? X(c.i) : box.now, ay: Y(c.v)}; });
+  if (big && items.reduce((v, b) => v + b.h + 5, 0) > box.b - box.t - 4) return bubbles(g, S, X, Y, {...box, r: Math.min(box.r, box.l + 520)}, false); // 긴 글이 다 들어가지 않으면 짧은 말풍선으로
   const order = {past: 0, up: 1, mid: 2, dn: 3}; items.sort((a, b) => order[a.c.k] - order[b.c.k]);
   const top = items.filter(b => b.c.k !== 'dn'), bot = items.filter(b => b.c.k === 'dn');
   let y = box.t; for (const b of top) { b.y = y; y += b.h + 5; }
-  y = box.b; for (const b of bot.reverse()) { b.y = y - b.h; y -= b.h + 5; }
-  for (const b of items) { const cls = b.c.k, x = cls === 'past' ? Math.max(box.l, Math.min(b.ax - b.w / 2, box.r - b.w)) : box.l + 4;
+  const topEnd = y; y = box.b; for (const b of bot.reverse()) { b.y = y - b.h; y -= b.h + 5; }
+  /* 위아래 글상자가 겹치면 아래 것을 옆으로 비킨다. 옆에 자리가 없으면 위 것들 바로 밑에 둔다 */
+  const side = Math.max(0, ...top.filter(b => b.c.k !== 'past').map(b => b.w)) + 10;
+  for (const b of bot) if (b.y < topEnd) { if (box.l + 4 + side + b.w <= box.r) b.dx = side; else b.y = topEnd; }
+  for (const b of items) { const cls = b.c.k, x = cls === 'past' ? Math.max(box.l, Math.min(b.ax - b.w / 2, box.r - b.w)) : box.l + 4 + (b.dx || 0);
     const ex = Math.max(x, Math.min(b.ax, x + b.w)), ey = b.ay < b.y ? b.y : b.ay > b.y + b.h ? b.y + b.h : b.y + b.h / 2;
     g.append(SVG('line', {x1: ex, y1: ey, x2: b.ax, y2: b.ay, class: 'bbl ' + cls}), SVG('circle', {cx: b.ax, cy: b.ay, r: 3, class: 'bbd ' + cls}), SVG('rect', {x, y: b.y, width: b.w, height: b.h, rx: 6, class: 'bbx ' + cls}));
     const tx = SVG('text', {x: x + pad, y: b.y + 3 + fs, class: 'bbt', 'font-size': fs}); b.ls.forEach((l, k) => { const sp = SVG('tspan', {x: x + pad, dy: k ? lh : 0}); sp.textContent = l; tx.append(sp); }); g.append(tx); }
