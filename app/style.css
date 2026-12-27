@@ -154,3 +154,8 @@ button.rrow{width:100%;text-align:left;font:inherit}button.rrow.on{background:va
 .evn{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--pn2);font-size:14px}.qbar{background:#fff3cd;color:#5c4400;padding:10px 16px}
 @media(prefers-color-scheme:dark){.qbar{background:#3b2f00;color:#ffe08a}}
 .it.sc .row{flex-wrap:wrap}.it.sc .row span{flex:1 1 55%;min-width:150px}.it.sc .row b{margin-left:auto}
+/* 지금 상태 카드·정직한 안내 */
+.state{border-top:4px solid var(--mut)}.state .kpis{grid-template-columns:repeat(3,1fr)}.state .kpi b{font-size:20px!important}
+.st{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--ln)}.st .row{border:0;padding:0}.stl{font-weight:700;margin:4px 0 0}.st .gau{margin:6px 0 2px}
+.note{background:var(--pn2);border-radius:8px;padding:8px 12px;font-size:15px;margin:8px 0}
+.trust summary small{font-weight:400;color:var(--mut)}

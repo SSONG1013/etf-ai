@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """운용사가 매일 올리는 보유 종목 파일로 data/holdings.json 의 상위 종목과 비중을 갱신한다.
 
-- QQQ: Invesco, SPY: State Street(SSGA), AIQ: Global X. QLD·TQQQ는 QQQ와 같은 지수라 따로 받지 않는다.
+- QQQ: Invesco, SPY: State Street(SSGA), AIQ: Global X.
 - 받지 못하거나 검사(상위 비중 합, 종목 수)를 통과하지 못하면 그 ETF는 이전 값을 그대로 둔다.
 - 회사 번호(cik)와 이름(names, entity)은 지운 종목도 남겨 둔다. 새 종목의 한국어 이름은 영어 이름을 그대로 쓴다.
 """

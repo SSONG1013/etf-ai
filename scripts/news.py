@@ -20,7 +20,7 @@ SCALE = 6.0  # 점수 합이 이만큼이면 최대 폭의 약 76%
 
 
 FILE = Path(__file__).resolve().parent.parent / "analysis" / "themes.json"
-SAME = {"QLD": "QQQ", "TQQQ": "QQQ"}  # 같은 지수를 따르므로 산업 비중도 같다
+SAME = {}  # 같은 지수를 따르는 상품이 있으면 여기에 적는다(지금은 없음)
 
 
 def load():

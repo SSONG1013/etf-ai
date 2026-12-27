@@ -2,13 +2,12 @@
 """차트 지표 여섯 개의 지금 상태와, 같은 상태였을 때의 과거 성적.
 규칙은 결과를 보기 전에 정했고 성적에 맞춰 바꾸지 않는다. 각 날짜에는 그날까지 알 수 있던 값만 쓴다.
 상태 up은 보통 좋게 보는 모습, down은 나쁘게 보는 모습, mid는 그 사이다.
-통과(ok) 기준: 한 달 뒤 오른 비율이 평소와 우연의 폭(2.5배)보다 크게 다르고, 앞 절반과 뒤 절반 기록에서 모두 같은 방향이며, 통념과도 같은 방향일 것.
-지표 여섯 개를 한꺼번에 시험하므로 흔히 쓰는 2배보다 엄격하게 본다."""
+판정: 여기서는 mid(보통 상태)·few(사례 부족)·weak(참고용)만 붙인다. 통과(ok)·통념과 반대(bad)는
+미리 정한 12가지 시험(scripts/hyp.py)에 든 상태만, 시험 기간 자료로 hyp.py가 정해 덮어쓴다."""
 import math
 
 import ta
 
-from gate import Z as SURE  # 여러 번 시험한 만큼 엄한 기준(scripts/gate.py)
 H, FEW = (21, 63), 20
 
 
@@ -59,15 +58,7 @@ def grade(c, idx, days, state, h=21):
     x, base = stat(c, idx, h), stat(c, days, h)
     if state == "mid":
         return "mid"
-    if x["ep"] < FEW:
-        return "few"
-    side = 1 if state == "up" else -1
-    gap = lambda a, b: (a["up"] - b["up"]) * side if a["n"] and b["n"] else 0
-    half = days[len(days) // 2]
-    both = [gap(stat(c, [i for i in idx if f(i)], h), stat(c, [i for i in days if f(i)], h)) for f in (lambda i: i < half, lambda i: i >= half)]
-    sure = SURE * math.sqrt(base["up"] * (1 - base["up"]) / x["ep"])
-    d = gap(x, base)
-    return "ok" if d > sure and min(both) > 0 else "bad" if d < -sure and max(both) < 0 else "weak"
+    return "few" if x["ep"] < FEW else "weak"
 
 
 def build(bars):

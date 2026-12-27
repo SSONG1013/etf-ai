@@ -9,7 +9,6 @@ import math
 from pathlib import Path
 
 import ta
-from gate import Z
 
 NEAR, HOT, SIDE, H = .02, 70, 5, (5, 21)
 LOG = Path(__file__).resolve().parent.parent / "data" / "aid_log.json"
@@ -72,12 +71,8 @@ def stat(c, idx, h):
 
 
 def grade(x, base, side):
-    """좋은 방향으로 우연보다 큰 차이면 ok, 반대로 크면 bad, 아니면 weak"""
-    if x["ep"] < 10:
-        return "few"
-    d = (x["up"] - base["up"]) * (1 if side == "buy" else -1)
-    se = math.sqrt(base["up"] * (1 - base["up"]) / x["ep"])
-    return "ok" if d > Z * se else "bad" if d < -Z * se else "weak"
+    """사례 수만 본다. 통과 여부는 12가지 시험(scripts/hyp.py)에 든 '21일 buy'만 hyp.py가 정한다"""
+    return "few" if x["ep"] < 10 else "weak"
 
 
 def build(bars):

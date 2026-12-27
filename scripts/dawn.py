@@ -38,7 +38,7 @@ def build(draft, latest, metrics, live, now, t=None):
         f["outlook"]["h"] = {h: f["outlook"]["h"][h] for h in keep}
     err += check(N.fill(a, metrics, t, t["news"]), metrics, t, keep if len(keep) < len(N.AI) else None)
     if set(draft["note"]) != set(ORDER):
-        err.append("note: 다섯 종목이 모두 있어야 함")
+        err.append("note: 세 종목(QQQ, SPY, AIQ)이 모두 있어야 함")
     for s, v in draft["note"].items():
         if not isinstance(v, str) or not 10 <= len(v) <= 200 or ORDERS.search(v) or PRICE.search(v):
             err.append(f"note.{s}: 10~200자, 매매 지시와 달러 가격 금지")

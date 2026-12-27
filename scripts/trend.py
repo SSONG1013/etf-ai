@@ -223,12 +223,13 @@ def record(series_bars, days):
 
 def score(log, series_bars, horizons=(5, 21)):
     """지난 그림 채점: 그날 정한 넘을 선을 넘었나, 깨질 선을 깼나, 쉬는 구간에 머물렀나(마감 기준). 넘었다면 다음 멈출 곳에 닿았나.
-    모양은 그 뒤 오른 비율. 기록이 없거나 기간이 덜 지난 날은 기다린다"""
+    모양은 그 뒤 오른 비율. 기록이 없거나 기간이 덜 지난 날은 기다린다.
+    합계(tot)는 결과 기간이 겹치지 않는 날만 센다(앞에서 센 날부터 h거래일이 지난 날). 줄(rows)은 날마다 모두 보여 준다"""
     out = {}
     for s, bars in series_bars.items():
         days = [b[0] for b in bars]
         pos = {d: i for i, d in enumerate(days)}
-        rows, tot = [], {str(h): {"n": 0, "up": 0, "down": 0, "stay": 0, "next": 0, "next_n": 0} for h in horizons}
+        rows, tot, lastc = [], {str(h): {"n": 0, "up": 0, "down": 0, "stay": 0, "next": 0, "next_n": 0} for h in horizons}, {h: -10 ** 9 for h in horizons}
         for d in sorted(log):
             x = log[d].get(s)
             i = pos.get(d)
@@ -260,6 +261,9 @@ def score(log, series_bars, horizons=(5, 21)):
                     nx = any(b[3] * b[6] / b[4] <= d1 for b in bars[at:i + h + 1])
                 ret = bars[i + h][6] / base - 1
                 row["res"][str(h)] = {"ev": ev, "at": days[at] if at else None, "next": nx, "ret": round(ret, 4)}
+                if i - lastc[h] < h:
+                    continue  # 앞에서 센 날과 결과 기간이 겹친다
+                lastc[h] = i
                 T = tot[str(h)]
                 T["n"] += 1
                 T[ev] += 1

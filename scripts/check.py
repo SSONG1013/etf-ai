@@ -8,13 +8,13 @@ from pathlib import Path
 import news as N
 
 ROOT = Path(__file__).resolve().parent.parent
-ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
+ORDER = ["QQQ", "SPY", "AIQ"]
 ROOM = N.AI
 ORDERS = re.compile(r"(매수|매도)\s*(하세요|하십시오|추천|권장)|사세요|파세요|반드시 오|무조건|확실히 (오|내)")
 PRICE = re.compile(r"\$\s*\d|\d[\d,.]*\s*달러(?!\s*(규모|어치))")
 LONG_FROM = "2026-12-24T06:00Z"  # 이 뒤에 만든 분석부터 종합 추세(long)가 있어야 한다
 SIDE = {"up": 1, "flat": 0, "down": -1}
-BASE = {"QLD": "QQQ", "TQQQ": "QQQ"}
+BASE = {}
 
 
 def fundamentals():
@@ -46,7 +46,6 @@ def fin_numbers(F, etf):
 
 def long_check(a, m, F, bad, text):
     """6개월 이상 종합 추세: 실적·뉴스·금리 물가·가격 흐름 네 근거의 방향과 종합 판단"""
-    fam = {}
     for s in ORDER:
         L, w = a["funds"][s].get("long"), f"{s}.long"
         if not isinstance(L, dict):
@@ -97,10 +96,6 @@ def long_check(a, m, F, bad, text):
         want = "up" if tot >= 2 else "down" if tot <= -2 else "flat"
         if L.get("lean") != want:
             bad(w + ".lean", f"네 근거의 합이 {tot:+d}이므로 {want}여야 함")
-        if s in ("QQQ", "QLD", "TQQQ"):
-            fam[s] = (d["fin"], d["macro"])
-    if len(set(fam.values())) > 1:
-        bad("long", "QQQ, QLD, TQQQ는 같은 지수라 실적(fin)과 금리·물가(macro) 방향이 같아야 함")
 
 
 def check(a, m, t=None, room=None):
@@ -139,7 +134,7 @@ def check(a, m, t=None, room=None):
         if a.get("v") != 2 or len(news) != len(a["ids"]) or len(news) < 6:
             bad("ids", "themes.json의 기사가 6개 이상 연결되어야 함")
         if list(a["funds"]) != ORDER:
-            bad("funds", "다섯 종목이 순서대로 있어야 함")
+            bad("funds", "세 종목(QQQ, SPY, AIQ)이 순서대로 있어야 함")
         for s in ORDER:
             f, g = a["funds"][s], m["funds"][s]
             c = f["chart"]

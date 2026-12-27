@@ -27,7 +27,7 @@ def record(day, fans):
 
 
 def score(log, series):
-    """기간이 지난 기록이 실제로 폭 안에 들어왔는지. ep는 겹치지 않는 사례 수"""
+    """기간이 지난 기록이 실제로 폭 안에 들어왔는지. 결과 기간이 겹치지 않는 기록만 센다(n = ep)"""
     out = {}
     for s, (days, c) in series.items():
         pos, out[s] = {d: i for i, d in enumerate(days)}, {}
@@ -38,9 +38,11 @@ def score(log, series):
                 i, p = pos.get(d), log[d].get(s, {}).get(str(h))
                 if i is None or p is None or i + h >= len(c):
                     continue
+                if i - last < h:
+                    continue  # 앞에서 센 기록의 기간과 겹친다
+                last = i
                 v = c[i + h] / c[i] * 1000
                 n, in80, in50 = n + 1, in80 + (p[0] <= v <= p[4]), in50 + (p[1] <= v <= p[3])
-                if i - last >= h:
-                    ep, last = ep + 1, i
+                ep = n
             out[s][str(h)] = {"n": n, "ep": ep, "in80": in80 / n if n else None, "in50": in50 / n if n else None}
     return {"since": min(log) if log else None, "days": len(log), "funds": out}

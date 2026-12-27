@@ -10,6 +10,7 @@ from pathlib import Path
 
 import aid
 import chartbt
+import hyp
 import fan
 import gap
 import longrec
@@ -23,7 +24,7 @@ from score import score, score_open
 
 ROOT = Path(__file__).resolve().parent.parent
 SIMS = 100000
-ORDER = ["QQQ", "QLD", "TQQQ", "SPY", "AIQ"]
+ORDER = ["QQQ", "SPY", "AIQ"]
 
 
 def get(url, headers=None):
@@ -59,7 +60,7 @@ def splits(c):
     return {k: {"n": len(v), "avg": sum(v) / len(v), "better": sum(x > 0 for x in v) / len(v), "worst": min(v), "best": max(v)} for k, v in out.items()}
 
 
-JUMP = {"QQQ": .15, "SPY": .15, "AIQ": .15, "QLD": .3, "TQQQ": .45}  # 하루에 이보다 크게 움직이면 확인한다
+JUMP = {"QQQ": .15, "SPY": .15, "AIQ": .15}  # 하루에 이보다 크게 움직이면 확인한다
 QLOG = ROOT / "data" / "quality_log.json"
 
 
@@ -99,7 +100,7 @@ def forecasts(series, pre=None, sims=None):
     sims, f = sims or SIMS, ROOT / "data" / "backtest.json"
     bt = json.loads(f.read_text("utf-8")) if f.exists() else {"use": "A", "table": {}}
     use, out, fans = bt["use"], {}, {}
-    for base, group in (("QQQ", ("QQQ", "QLD", "TQQQ", "AIQ")), ("SPY", ("SPY",))):
+    for base, group in (("QQQ", ("QQQ", "AIQ")), ("SPY", ("SPY",))):
         r, legs = mc.rets(series[base][1]), {}
         if len((pre or {}).get(base, ())):
             r = mc.join(pre[base], r)
@@ -151,6 +152,25 @@ def dca(c, days=None):
     return out
 
 
+def state(bars, years=10):
+    """지금 상태(예측 아님): 최고점에서 얼마나 내려왔나, 200일 평균에서 얼마나 떨어졌나, 최근 흔들림이 평소보다 큰가.
+    각각 지난 10년의 날들과 견준 자리(그보다 낮았던 날의 비율)를 함께 낸다. 분배금을 반영한 종가로 잰다"""
+    c, d = [b[4] for b in bars], [b[0] for b in bars]
+    n, lo = len(c), max(252, len(c) - 252 * years)
+    m200, top, peak = ta.sma(c, 200), 0.0, []
+    for x in c:
+        top = max(top, x)
+        peak.append(top)
+    dd = [c[i] / peak[i] - 1 for i in range(n)]
+    gap = [c[i] / m200[i] - 1 if m200[i] else None for i in range(n)]
+    lr = [0.0] + [math.log(c[i] / c[i - 1]) for i in range(1, n)]
+    vol = [math.sqrt(sum(x * x for x in lr[i - 19:i + 1]) / 20 * 252) if i >= 20 else None for i in range(n)]
+    rank = lambda a: round(sum(1 for i in range(lo, n) if a[i] is not None and a[i] < a[-1]) / max(1, sum(1 for i in range(lo, n) if a[i] is not None)), 3)
+    usual = sorted(v for v in vol[lo:] if v)
+    return {"since": d[lo], "dd": round(dd[-1], 4), "dd_rank": rank(dd), "top": d[max(range(n), key=lambda i: c[i])],
+            "gap": round(gap[-1], 4), "gap_rank": rank(gap), "vol": round(vol[-1], 4), "vol_usual": round(usual[len(usual) // 2], 4), "vol_rank": rank(vol)}
+
+
 def fund(sym, bars, look):
     a, c = ta.analyse(bars), [b[4] for b in bars]
     last, ret = c[-1], lambda n: c[-1] / c[-1 - n] - 1 if len(c) > n else None
@@ -164,7 +184,7 @@ def fund(sym, bars, look):
             "real": real(bars), "shape": shape(bars, m200), "power": ta.power(c), "rsi": r[-1], "rsiWeekAgo": r[-6], "vol20": vol(lg[-20:]), "vol1y": vol(lg), "volume": v20 / v1y if v1y else None,
             "support": [[x / last - 1, n] for x, n in a["levels"]["support"]], "resist": [[x / last - 1, n] for x, n in a["levels"]["resist"]],
             "past": a["past"], "signals": signals.build(bars), "aid": aid.build(bars), "splits": splits(c), "dca": dca(c, [b[0] for b in bars]),
-            "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True), "candle": trend.analyse(bars)}
+            "outlook": look, "gap": gap.stats(bars), "gap1": gap.stats(bars, True), "candle": trend.analyse(bars), "state": state(bars)}
 
 
 def build(bars, fx, pre=None, since=None):
@@ -213,6 +233,14 @@ def main():
     tlog = trend.record(bars, list(flog))  # 비교용: 범위를 기록한 날마다 그날의 추세선도 남긴다
     m["chartlog"] = trend.score(tlog, bars)  # 지난 그림 채점
     m["chartbt"] = {s: chartbt.run(bars[s]) for s in chartbt.SYMS if len(bars[s]) > chartbt.START + 300}  # 돌파·모양의 과거 성적
+    m["hyp"] = {}  # 미리 정한 12가지 시험: 시험 기간으로만 통과를 정하고, 화면 칸의 판정에 옮긴다
+    for s in ORDER:
+        cb = m["chartbt"].get(s)
+        m["hyp"][s] = hyp.run(bars[s], cb or {"_days": {}, "_now": {}})
+        hyp.apply(m["funds"][s], cb, m["hyp"][s])
+    for cb in m["chartbt"].values():
+        cb.pop("_days", None)
+        cb.pop("_now", None)
     m["fan"] = fan.score(flog, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     # 캔들 차트와 그 성적은 차트 탭을 열 때만 받도록 따로 둔다(첫 화면을 가볍게)
     chart = {"date": m["date"], "funds": {s: f.pop("candle") for s, f in m["funds"].items() if "candle" in f},

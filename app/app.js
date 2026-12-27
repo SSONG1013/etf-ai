@@ -292,10 +292,13 @@ const wdays = (a, b) => { let n = 0; for (let d = new Date(a + 'T12:00Z'); d.toI
 const nextEvents = (days = 60) => (D.E?.events || []).filter(e => +at(e.t) > Date.now() && +at(e.t) - Date.now() < days * 864e5);
 function eventNote() { const e = nextEvents(7)[0]; if (!e) return null; const dd = Math.ceil((+at(e.t) - Date.now()) / 864e5); return t('p', `📅 ${dd <= 1 ? '곧' : dd + '일 뒤'}(한국시간 ${kst(e.t)}) ${e.name} · 큰 발표 무렵엔 크게 흔들릴 수 있어요`, 'evn'); }
 /* 성적표 공통: AI가 낸 예측과 실제를 '몇 번 중 몇 번 일치'로. keep으로 줄을 고를 수 있다 */
+/* 운까지 생각한 실력 범위: k번/n번일 때 진짜 맞히는 비율이 열 번 중 아홉 번 들어오는 폭(윌슨) */
+const wil = (k, n) => { if (!n) return null; const z = 1.645, z2 = z * z, p = k / n, mid = (p + z2 / (2 * n)) / (1 + z2 / n), w = z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n); return [Math.max(0, mid - w), Math.min(1, mid + w)]; };
+const rg = (k, n) => { const r = wil(k, n); return r ? `범위 ${Math.round(r[0] * 100)}~${Math.round(r[1] * 100)}%` : ''; };
 function scoreAI(keep = () => true) {
   const SC = D.M.score || {}, op = SC.open?.by?.[sym], fn = D.M.fan?.funds?.[sym]?.['5'], cl5 = D.M.chartlog?.funds?.[sym]?.tot?.['5'];
-  const cmp = (n, k, a, w) => n ? `${n}번 중 ${k}번 일치 · 늘 '${w}'라 했다면 ${a}번` : '채점 기다리는 중';
-  const nm = (n, k) => n ? `${n}번 중 ${k}번 일치` : '채점 기다리는 중', pend = (d, h) => d ? `첫 채점 ${later(d, +h)}` : '채점 기다리는 중';
+  const cmp = (n, k, a, w) => { if (!n) return '채점 기다리는 중'; const r = wil(k, n), inR = r && a / n >= r[0] && a / n <= r[1]; return `${n}번 중 ${k}번 일치 (${rg(k, n)}) · 늘 '${w}' ${a}번${inR ? ' → 아직 구별 안 됨' : k > a ? ' → AI가 나음' : ' → AI가 못함'}`; };
+  const nm = (n, k) => n ? `${n}번 중 ${k}번 일치 (${rg(k, n)})` : '채점 기다리는 중', pend = (d, h) => d ? `첫 채점 ${later(d, +h)}` : '채점 기다리는 중';
   const Q = D.M.quality;
   const rowsP = [['open', '다음 장 위로·아래로 열릴지', op ? (op[3] != null ? cmp(op[0], op[1], op[3], '위로') : nm(op[0], op[1])) : '채점 기다리는 중', "위로 열릴 확률을 50%보다 높게 말했는데 위로 열렸거나, 낮게 말했는데 아래로 열렸으면 일치. '늘 위로'는 아무 생각 없이 매번 위로 열린다고 말했을 때 맞았을 횟수예요. AI가 이보다 많이 맞혀야 의미가 있어요."],
     ['open', '다음 장 첫 가격이 예상 폭 안', op ? nm(op[0], op[2]) : '채점 기다리는 중', '첫 가격이 열 번 중 여덟 번 폭 안에 들어왔으면 일치'],
@@ -306,8 +309,10 @@ function scoreAI(keep = () => true) {
   if (Q) rowsP.unshift(['data', '자료 검사 (최근 30일)', `${Q.n30}번 중 ${Q.ok30}번 통과${Q.status !== 'ok' ? ` · 오늘 ${Q.status === 'fail' ? '실패' : '확인 필요'}` : ''}`, `날마다 가격 자료를 검사해요: ${Q.checks.map(c => `${c.name} ${c.ok ? '✓' : '✗'} (${c.note})`).join(' / ')}. 실패하면 새 지표를 올리지 않아요.`]);
   const doneP = rowsP.filter(r => /일치/.test(r[2]));
   return [t('h3', 'AI 예측과 실제'), t('p', doneP.length ? `기간이 지난 예측만 채점해요. 지금까지 ${doneP.length}가지가 채점됐어요.` : '아직 기간이 지난 예측이 없어요.', 'mut'),
+    t('p', '결과 기간이 겹치는 예측은 하나로 세요. 예를 들어 매일 낸 1개월 예측은 거의 같은 결과를 보니까, 한 번 센 뒤 한 달이 지나야 다음 것을 세요.', 'mut'),
     rowsP.map(([, a, b, how]) => el('details', {className: 'it sc'}, el('summary', {}, el('div', {className: 'row'}, t('span', a), t('b', b, /일치|통과/.test(b) ? 'num' : 'num mut'))), t('p', how, 'mut'))),
-    t('p', '사례가 적을 때의 일치 비율은 우연일 수 있어요. 줄을 누르면 일치 기준이 나와요.', 'mut'),
+    t('p', "범위는 운이 좋았거나 나빴던 것까지 생각했을 때, 진짜 맞히는 비율이 열 번 중 아홉 번 들어오는 폭이에요. 30번쯤 모이기 전에는 폭이 넓어서 판단하기 일러요. '늘 오른다'의 비율이 이 범위 안에 있으면 아직 실력과 운을 구별할 수 없다는 뜻이에요.", 'mut'),
+    t('p', '줄을 누르면 일치 기준이 나와요.', 'mut'),
     el('p', {className: 'mut'}, '모든 예측은 날짜별 파일로 저장소에 기록되고, 저장한 시각이 남아 나중에 고칠 수 없어요. ', el('a', {href: `${REPO}/commits/main/analysis`, target: '_blank', rel: 'noopener noreferrer'}, '예측 기록 모두 보기'))];
 }
 /* 신뢰도 배지(판정 기준은 scripts/chartbt.py에 고정) */
@@ -509,11 +514,12 @@ function candle(m) {
     const EV = {up: '넘을 선을 넘음', down: '깨질 선을 깸', stay: '쉬는 구간에 머묾'};
     const A = CL ? [t('h3', 'A. 지난 그림, 맞았나요?'), ...['5', '21'].map(h => { const x = CL.tot[h]; return x.n ? row(`${h === '5' ? '1주' : '1개월'} 안에 (${x.n}번 채점)`, `넘음 ${x.up} · 깸 ${x.down} · 머묾 ${x.stay}${x.next_n ? ` · 다음 멈출 곳 닿음 ${x.next}/${x.next_n}` : ''}`) : row(`${h === '5' ? '1주' : '1개월'} 안에`, '채점 기다리는 중'); }),
       [...CL.rows.filter(r => r.res['5']?.ev).slice(-4), ...CL.rows.filter(r => !r.res['5']?.ev).slice(0, 1)].reverse().map(r => { const a = r.res['5'], b = r.res['21']; return t('p', `${md(r.d)} 그림(${r.shape}): ${a?.ev ? `1주 안에 ${EV[a.ev]}${a.at ? `(${md(a.at)})` : ''}${a.next === true ? ', 다음 멈출 곳까지 닿음' : a.next === false ? ', 다음 멈출 곳엔 못 닿음' : ''}` : `1주 채점까지 ${a?.left ?? '-'}거래일`}${b?.ev ? ` · 1개월 안에 ${EV[b.ev]}` : ''}`, 'mut'); }),
-      t('p', `${md(D.M.chartlog.since)}부터 날마다 그린 그림을 그 뒤 마감 가격으로 채점해요. 사례가 쌓이기 전까지는 판단하지 않아요.`, 'mut')] : [];
+      t('p', `${md(D.M.chartlog.since)}부터 날마다 그린 그림을 그 뒤 마감 가격으로 채점해요. 합계는 결과 기간이 겹치지 않는 날만 세요. 사례가 쌓이기 전까지는 판단하지 않아요.`, 'mut')] : [];
     const kb = past && CB?.breaks[past.kind], key = past?.stage === 'wait' || !past?.stage ? 'all' : past.stage, st = kb?.[key];
     const B1 = CB ? [t('h3', 'B. 이런 돌파는 과거에 어땠나요?'), past && st ? [t('p', `${md(past.d)} 돌파는 '${STG[past.stage] || '확인 대기'}' 단계예요. ${CB.since.slice(0, 4)}년부터 같은 규칙으로 찾은 ${past.kind === 'resist' ? '위로 넘은' : '아래로 깬'} 돌파 가운데 같은 단계였던 경우예요.`),
         el('div', {className: 'row'}, t('span', `21일 뒤에도 선 ${past.kind === 'resist' ? '위' : '아래'}에 남음 ${pc0(st.hold.p)} (전체 돌파 ${pc0(st.hold.base)}) · 사례 ${st.hold.ep}번`), bdg(st.hold.grade)),
         el('div', {className: 'row'}, t('span', `21일 뒤 오른 비율 ${pc0(st.up.p)} (평소 ${pc0(st.up.base)}) · 사례 ${st.up.ep}번`), bdg(st.up.grade)),
+        t('p', '✅·⚠ 판정은 12가지 시험에 든 칸(확인된 돌파, 되돌아온 위쪽 돌파)의 "오른 비율"에만 붙어요. 나머지는 참고용이에요.', 'mut'),
         el('details', {}, t('summary', '단계별로 모두 보기'), ['ok', 'weak', 'thin', 'back'].filter(k => kb[k]).map(k => { const z = kb[k]; return el('div', {className: 'row'}, t('span', `${STG[k]}: 남음 ${pc0(z.hold.p)} · 오름 ${pc0(z.up.p)} · 사례 ${z.up.ep}번`), bdg(z.up.grade)); }), t('p', '확인 규칙: 마감 가격이 선 바깥에서 끝나고, 다음 2거래일도 바깥에서 끝나고, 넘은 날 거래량이 평소의 150% 이상이면 확인됨이에요.', 'mut'))]
       : t('p', '최근 60거래일 안에 넘은 추세선이 없어요.', 'mut')] : [];
     const sh = CB?.shapes[K.shape.id], B2 = sh ? [t('h3', `지금 모양 '${K.shape.name}'은 과거에 어땠나요?`), ...['21', '63'].map(h => { const z = sh[h]; return z?.n ? el('div', {className: 'row'}, t('span', `${h === '21' ? '1개월' : '3개월'} 뒤 오른 비율 ${pc0(z.p)} (평소 ${pc0(z.base)}) · 사례 ${z.ep}번`), bdg(z.grade)) : null; })] : [];
@@ -521,10 +527,16 @@ function candle(m) {
     const C = CB ? [t('h3', 'C. 뉴스가 함께한 돌파였나요?'), past ? (() => { const nw = newsNear(K, past.d), gd = nw.filter(x => x.z > 0).length, bd = nw.length - gd, sum = nw.reduce((v, x) => v + x.z, 0) * (past.kind === 'resist' ? 1 : -1); return el('div', {}, t('p', nw.length ? `📰 ${md(past.d)} 돌파 앞뒤 하루 안에 관련 소식이 ${nw.length}건 있어요(좋은 소식 ${gd} · 나쁜 소식 ${bd}). 돌파 방향과 ${sum > 0 ? '같은 쪽 소식이 더 많아요' : sum < 0 ? '반대쪽 소식이 더 많아요' : '엇갈려요'}.` : `${md(past.d)} 돌파는 앞뒤 하루 안에 관련 소식 없이 넘었어요.`), nw.slice(0, 3).map(x => el('button', {className: 'row to', onclick: () => go(x.h)}, t('span', x.t), t('small', md(x.d))))); })() : null,
       row('10월부터 돌파', `뉴스 동반 ${withN.length}번 · 뉴스 없음 ${noN.length}번`), row('21일 뒤 선 바깥에 남음', `동반 ${done(withN).length ? pc0(done(withN).filter(e => e.hold).length / done(withN).length) : '-'} · 없음 ${done(noN).length ? pc0(done(noN).filter(e => e.hold).length / done(noN).length) : '-'}`),
       el('div', {className: 'row'}, t('span', '판정'), bdg(done(rc).length < 10 ? 'few' : 'ref')), t('p', '기사는 2026년 10월부터 모았어요. 겹치지 않는 사례가 10번 넘게 쌓이면 판정을 붙여요.', 'mut')] : [];
-    const Dg = [t('h3', 'D. 배지 읽는 법'), el('div', {className: 'bdgs'}, ['ok', 'ref', 'few', 'bad'].map(k => el('span', {}, bdg(k), ' ', {ok: '겹치지 않는 사례 10번 이상, 평소와의 차이가 우연 범위 밖, 앞·뒤 절반 기록 모두 같은 방향', ref: '사례는 충분하지만 평소와 크게 다르지 않아요', few: '사례가 10번 미만이라 아직 판단할 수 없어요', bad: '흔히 아는 것과 반대로 나왔어요'}[k]))),
-      t('p', '판정 기준은 미리 정해 두고 결과를 보고 바꾸지 않아요. 어떤 판정이든 확률 숫자에는 넣지 않아요.', 'mut')];
+    const HY = D.M.hyp?.[sym], yr = HY ? +HY.split.slice(0, 4) : 2019;
+    const E = HY ? [t('h3', `E. 미리 정한 12가지 시험 · 통과 ${HY.pass}개`), t('p', `차트가 앞날을 알려 주는지 이 12가지로만 판정해요. 가설은 결과를 보기 전에, 흔히 알려진 해석대로 정했어요. ${yr}년부터는 '시험 기간'이라 판정에만 쓰고, 그 전 '만든 기간'에서는 같은 방향이었는지만 확인해요.`, 'mut'),
+      HY.list.map(x => { const T = x.test, V = x.dev; return el('details', {className: 'it sc'}, el('summary', {}, el('div', {className: 'row'}, el('span', {}, x.now ? t('b', '● ') : '', x.name, t('small', ` · 통념: ${x.side > 0 ? '더 자주 오름' : '덜 오름'}`)), bdg(x.grade))),
+        t('p', T.ep ? `시험 기간(${yr}년~): 한 달 뒤 오른 비율 ${pc0(T.p)}, 평소 ${pc0(T.base)} · 겹치지 않는 사례 ${T.ep}번 · 진짜 비율 범위 ${pc0(T.lo)}~${pc0(T.hi)}` : `시험 기간(${yr}년~)에 사례가 없어요.`, 'mut'),
+        t('p', V.ep ? `만든 기간(~${yr - 1}년): 오른 비율 ${pc0(V.p)}, 평소 ${pc0(V.base)} · 사례 ${V.ep}번` : `만든 기간(~${yr - 1}년) 자료가 없어요. 상장이 늦은 종목은 통과할 수 없어요.`, 'mut')); }),
+      t('p', `● 표시는 오늘 그 신호가 나온 상태예요. 통과하려면 시험 기간에 사례가 10번 이상이고, 평소와의 차이가 우연 폭의 ${HY.z}배를 넘고, 만든 기간에서도 같은 방향이어야 해요. 12가지를 한꺼번에 시험하니까, 우연히 하나라도 통과할 가능성을 10%로 묶은 기준이에요.`, 'mut')] : [];
+    const Dg = [t('h3', 'D. 배지 읽는 법'), el('div', {className: 'bdgs'}, ['ok', 'ref', 'few', 'bad'].map(k => el('span', {}, bdg(k), ' ', {ok: '미리 정한 12가지 시험 중 하나이고, 시험 기간에서 평소와의 차이가 우연 폭 밖이고, 만든 기간에서도 같은 방향이에요', ref: '평소와 크게 다르지 않거나, 12가지 시험에 들지 않아 판정하지 않는 칸이에요', few: '겹치지 않는 사례가 10번 미만이라 아직 판단할 수 없어요', bad: '흔히 아는 것과 반대로 나왔어요'}[k]))),
+      t('p', '판정 기준은 미리 정해 두고 결과를 보고 바꾸지 않아요. 비율은 결과 기간이 겹치지 않는 사례로만 세요.', 'mut')];
     const AI = scoreAI();
-    return el('details', {className: 'trust'}, el('summary', {}, '성적표', past && st ? t('span', ' ', bdg(st.hold.grade)) : null), AI, A, B1, B2, C, Dg); };
+    return el('details', {className: 'trust'}, el('summary', {}, '성적표', HY ? t('small', ` · 12가지 시험 통과 ${HY.pass}개`) : null), AI, A, B1, B2, C, E, Dg); };
   const refRows = () => { const R = [...S.up.map((x, k) => ['up', k, x]), ...S.dn.map((x, k) => ['dn', k, x])]; return R.length ? el('div', {className: 'refs'}, t('p', '차트의 기준선 (누르면 그 길만 진하게)', 'ech'), R.map(([c, k, x]) => el('button', {className: 'row rrow' + (hl === c ? ' on' : ''), ariaPressed: String(hl === c), onclick: () => { hl = hl === c ? '' : c; draw(); }}, el('span', {}, t('i', '', `rk ${c} r${k}`), `${c === 'up' ? '①' : '③'} ${[['넘을 선', '다음 멈출 곳', '그다음 멈출 곳'], ['깨질 선', '다음 멈출 곳', '그다음 멈출 곳']][c === 'up' ? 0 : 1][k]}`), t('b', x.long, c)))) : null; };
   const T0 = trustBox(), EV = nextEvents(60);
   const evBox = EV.length ? el('details', {}, t('summary', `다가오는 큰 발표 ${EV.length}개`), EV.map(e => row(e.name, `한국시간 ${kst(e.t)}`)), el('p', {className: 'mut'}, '미국 정부와 중앙은행이 미리 공개한 일정이에요. 차트의 세로 점선이 이 날짜예요. ', el('a', {href: D.E.src.fomc, target: '_blank', rel: 'noopener noreferrer'}, '연준 일정'), ' · ', el('a', {href: D.E.src.bls, target: '_blank', rel: 'noopener noreferrer'}, '노동통계국 일정'))) : null;
@@ -570,16 +582,35 @@ function judgeBox(m) {
   if (S && (S.up[0] || S.dn[0])) { const U = S.up[1] || S.up[0], Dn = S.dn[1] || S.dn[0], fan = (m.fan || []).find(q => q[0] === 252), mu = fan ? Math.log(fan[3] / 1000) / 252 : .0004, sd = m.vol20 / Math.sqrt(252);
     const hh = Math.min(+h, 252), [a, b, c] = firstHit(U ? Math.log(U.v / 1000) : 9, Dn ? Math.log(Dn.v / 1000) : -9, hh, sd, mu), lu = U ? U.v / 1000 - 1 : null, ld = Dn ? 1 - Dn.v / 1000 : null;
     hit = el('div', {className: 'hit'}, t('p', `앞으로 ${hn} 안에 어디에 먼저 닿을까요?`, 'ech'), U && row(`① ${S.up[1] ? '다음 멈출 곳' : '넘을 선'} ${U.usd}에 먼저`, `${Math.round(a * 100)}%`, 'up'), Dn && row(`③ ${S.dn[1] ? '다음 멈출 곳' : '깨질 선'} ${Dn.usd}에 먼저`, `${Math.round(b * 100)}%`, 'dn'), c > .005 ? row('둘 다 안 닿음', `${Math.round(c * 100)}%`) : null,
-      t('p', `${lu != null && ld != null ? (Math.abs(lu - ld) > .005 ? `${lu < ld ? U.usd : Dn.usd}가 지금 가격에 더 가까워서(${U.usd} ${pc(lu)}, ${Dn.usd} ${pc(-ld)}) 그쪽이 높게 나와요. ` : '') : ''}지금 흔들림 크기(하루 약 ${(sd * 100).toFixed(1)}%)로 2만 번 흉내 낸 결과라, 오른다·내린다는 판단과는 달라요.`, 'mut')); }
+      t('p', `${lu != null && ld != null ? (Math.abs(lu - ld) > .005 ? `${lu < ld ? U.usd : Dn.usd}가 지금 가격에 더 가까워서(${U.usd} ${pc(lu)}, ${Dn.usd} ${pc(-ld)}) 그쪽이 높게 나와요. ` : '') : ''}지금 흔들림 크기(하루 약 ${(sd * 100).toFixed(1)}%)로 2만 번 흉내 낸 결과예요. 선이 가격을 막아 주는 힘은 넣지 않고 거리와 흔들림만으로 계산했어서, 오른다·내린다는 판단과는 달라요.`, 'mut')); }
   const sc = D.M.score?.up?.[h], gs = sc?.gauge?.[sym];
   return sec('card1 judge', el('div', {className: 'hd'}, t('h2', `AI 판단 (${hn} 뒤)`), t('span', GAUGE[gi][1], 'jd')),
     el('div', {className: 'gauge', role: 'img', ariaLabel: `${GAUGE[gi][1]}`}, GAUGE.map(([, l], k) => t('span', l, k === gi ? 'on g' + k : 'g' + k))),
     t('p', concl, 'verdict small'),
+    +h >= 126 ? t('p', `${hn}처럼 긴 기간은 차트가 할 말이 거의 없어요. 이 확률은 대부분 평소 오르는 비율과 시뮬레이션, 뉴스에서 나와요.`, 'note') : !passed.length ? t('p', '지금 이 확률은 차트가 아니라 평소 오르는 비율과 시뮬레이션, 뉴스에서 나왔어요.', 'note') : null,
     el('details', {}, t('summary', `근거 점수판 · ▲${cnt('▲')} ▼${cnt('▼')} ■${cnt('■')} · 통과 ${passed.length}개`), rows.map(([a, b, ar, g, note]) => el('div', {className: 'row jrow' + (g === 'ok' ? '' : ' dimr')}, el('span', {}, t('b', ar + ' '), a, t('small', ` · ${b}`), el('br'), t('small', note)), bdg(g))),
       t('p', '과거 성적을 통과한(✅) 근거만 판단에 써요. 나머지는 모양을 이해하는 데만 쓰세요. 게이지는 최종 오를 확률로 정해요: 65% 이상 상승, 55~65% 약한 상승, 45~55% 중립, 35~45% 약한 하락, 35% 미만 하락.', 'mut')),
     hit, t('p', gs?.[0] ? `이 기간 게이지 판단 성적: ${gs[0]}번 중 ${gs[1]}번 맞음 (중립은 빼고 셌어요)${gs[2] != null ? ` · 늘 '상승'이라 했다면 ${gs[2]}번 → ${gs[1] > gs[2] ? 'AI가 나음' : gs[1] < gs[2] ? 'AI가 못함' : '비슷함'}` : ''}` : sc?.first ? `이 기간 게이지 판단은 ${later(sc.first, +h)}부터 채점돼요.` : '이 기간 판단은 다음 분석부터 기록돼요.', 'mut'),
     el('p', {className: 'mut'}, `바탕 분석: ${md(D.L.date)} 마감, ${kst(D.L.made)} 기록 · `, el('a', {href: `${REPO}/commits/main/analysis/${D.L.date}.json`, target: '_blank', rel: 'noopener noreferrer'}, '기록 보기')),
     t('p', '판단은 사거나 팔라는 뜻이 아니에요.', 'mut'));
+}
+/* 지금 상태(예측 아님): 최고점에서 내려온 정도, 200일 평균과의 거리, 최근 흔들림을 지난 10년의 날들과 견준다 */
+function stateBox(m) {
+  const s = m.state; if (!s) return null;
+  const P = v => Math.round(v * 100), yr = +s.since.slice(0, 4);
+  const gl = s.gap_rank >= .8 ? '평균보다 많이 높은 편' : s.gap_rank <= .2 ? '평균보다 많이 낮은 편' : '보통 범위', vl = s.vol_rank >= .8 ? '평소보다 커요' : s.vol_rank <= .2 ? '평소보다 잔잔해요' : '보통이에요';
+  const dl = s.dd > -.01 ? '최고점 근처예요' : s.dd_rank <= .2 ? '꽤 많이 내려온 편' : s.dd_rank >= .6 ? '조금 내려온 편' : '중간쯤 내려온 편';
+  const day = v => (v / Math.sqrt(252) * 100).toFixed(1) + '%';
+  const item = (name, val, lab, rank, txt) => el('div', {className: 'st'}, el('div', {className: 'row'}, t('span', name), t('b', val, 'num')), t('p', lab, 'stl'), gauge(P(rank), [0, 50, 100]), t('p', txt, 'mut'));
+  return sec('card1 state', el('div', {className: 'hd'}, t('h2', '지금 상태'), t('span', '예측 아님', 'jd')),
+    t('p', `최고점에서 ${dl === '최고점 근처예요' ? '거의 안 내려왔고' : pc(s.dd) + ' 내려왔고'}, 200일 평균과의 거리는 ${gl}이고, 흔들림은 ${vl}.`, 'verdict small'),
+    el('div', {className: 'kpis'}, [['최고점에서', pc(s.dd)], ['200일 평균보다', pc(s.gap)], ['흔들림', vl.replace('이에요', '').replace('해요', '함').replace('커요', '큼')]].map(([l, v]) => el('div', {className: 'kpi'}, t('small', l), t('b', v, 'num')))),
+    el('details', {}, t('summary', '지난 10년과 견주어 보기'),
+    item('최고점에서', pc(s.dd), dl, s.dd_rank, `가장 높았던 날은 ${ymd(s.top)}이에요. 지난 10년의 날 중 ${P(s.dd_rank)}%는 이보다 더 많이 내려와 있었어요. 점이 오른쪽일수록 최고점에 가까워요.`),
+    item('200일 평균보다', pc(s.gap), gl, s.gap_rank, `지난 10년의 날 중 ${P(s.gap_rank)}%는 지금보다 평균에 더 가깝거나 아래였어요. 점이 오른쪽일수록 평균보다 높이 떠 있어요.`),
+    item('최근 한 달 흔들림', `하루 약 ${day(s.vol)}`, vl, s.vol_rank, `지난 10년 보통은 하루 약 ${day(s.vol_usual)}이에요. 지난 10년의 날 중 ${P(s.vol_rank)}%는 지금보다 잔잔했어요.`),
+      t('p', `앞날을 맞히는 숫자가 아니라, 지금 자리를 ${yr}년부터의 날들과 견준 거예요.`, 'mut')),
+    t('p', '오를지 내릴지가 아니라 지금 어디쯤 있는지예요. 사거나 팔라는 뜻이 아니에요.', 'mut'));
 }
 /* 차트 결론 카드: 지난 일과 세 갈래 기준선으로 한두 문장. 숫자는 story()가 지표에서 고른 값 */
 function chartHead(m, c) {
@@ -595,6 +626,7 @@ function chart() {
   return [
     chartHead(m, c),
     judgeBox(m),
+    stateBox(m),
     sec('', t('h2', '캔들 차트'), t('p', `${md(D.M.date)} 미국 마감 ${usd(rl.price)}${D.M.krw?.rate ? ` (${krw(rl.price)})` : ''} · 하루 ${pc(rl.price / rl.was.d1 - 1, 2)}`, 'mut'),
       m.candle ? candle(m) : !CH ? (loadChart(), t('p', '차트를 불러오는 중이에요…', 'mut')) : m.shape ? [el('div', {className: 'seg two', role: 'group', ariaLabel: '기간'}, SPAN.map(([k, l]) => el('button', {ariaPressed: String(span === k), onclick: () => { span = k; draw(); }}, l))), figure(m)] : t('p', '그림 자료를 준비하는 중이에요.', 'mut')),
     shut(fanBox(m), '자세히'),
