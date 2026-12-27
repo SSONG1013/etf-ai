@@ -119,3 +119,7 @@ svg text.zup{fill:var(--up)}svg text.zdn{fill:var(--dn)}
 svg text.chipt.s{font-size:10.5px}svg text.chipt.b{font-size:12px}svg text.bbt.s{font-size:11px}svg text.bbt.b{font-size:13px}
 
 .tl.hi{stroke-width:3.6}.tl.dim,.pv.dim,.brk.dim{opacity:.2}button.ec.past{border-color:#e8890c;color:var(--ink)}svg text.brkt{font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--pn);stroke-width:3px}svg text.brkt.up{fill:var(--up)}svg text.brkt.dn{fill:var(--dn)}
+
+/* 신뢰도 */
+.bdg{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border:1px solid var(--ln);border-radius:10px;white-space:nowrap;color:var(--mut)}.bdg.okb{color:var(--ac);border-color:var(--ac)}.bdg.badb{color:#e8890c;border-color:#e8890c}
+.trust{margin-top:12px}.trust>summary{gap:8px}.trust h3{margin:14px 0 4px}.trust .row span{flex:1}.bdgs{display:grid;gap:6px;font-size:14px;color:var(--mut)}

@@ -94,6 +94,7 @@ def analyse(bars):
     rng = sorted(math.log(h / l) for h, l in zip(H[-60:], L[-60:]))
     tol = .6 * rng[len(rng) // 2]
     hi, lo = pivots(H, L)
+    year = sum(V) / len(V) or 1
     lines = []
     for up, piv, P in ((True, hi, LH), (False, lo, LL)):
         b = best_line(P, LC, piv, up, tol, n)
@@ -107,14 +108,49 @@ def analyse(bars):
                       "touch": [[d[t], rel(H[t] if up else L[t])] for t in touch],
                       "broken": d[brk] if brk is not None else None,
                       "bvol": V[brk] / (sum(V) / len(V)) * 100 if brk is not None else None,  # 넘은 날 거래량(평소=100)
-                      "now": rel(f(n - 1))})  # 오늘 자리에서의 선 높이(넘은 선은 참고용)
-    year = sum(V) / len(V) or 1
+                      "now": rel(f(n - 1)),  # 오늘 자리에서의 선 높이(넘은 선은 참고용)
+                      "stage": stage(lambda t: P[i] + k * (t - i), LC, brk, 1 if up else -1, tol, V[brk] / year * 100) if brk is not None else None})
     for x in lines:
         if x["bvol"] is not None:
             x["bvol"] = round(x["bvol"])
     return {"profile": profile(H[-252:], L[-252:], V[-252:], last), "spikes": [[d[i], round(V[i] / year * 100), round(C[i] / C[i - 1] - 1, 4)] for i in range(1, n) if V[i] / year * 100 >= SPIKE],"d": list(d), "o": [rel(x) for x in O], "h": [rel(x) for x in H], "l": [rel(x) for x in L], "c": [rel(x) for x in C],
             "m50": [round(x / alast * 1000, 1) if x else None for x in m50], "m200": [round(x / alast * 1000, 1) if x else None for x in m200],
             "v": [round(x / year * 100) for x in V], "lines": lines, "shape": kind(lines), "reach": REACH, "tol": round(tol, 4)}
+
+
+HOLD, LOUD = 2, 150  # 돌파 확인: 다음 2거래일도 마감이 선 바깥, 넘은 날 거래량이 평소의 150% 이상
+
+
+def stage(f, LC, brk, s, tol, vol):
+    """돌파 확인 단계. f는 로그 가격 선. wait 확인 대기, back 되돌아옴(가짜 돌파), ok 확인됨, weak 확인됨(거래량 약함)"""
+    after = [s * (LC[t] - f(t)) > tol for t in range(brk + 1, min(len(LC), brk + 1 + HOLD))]
+    if not all(after):
+        return "back"
+    if len(after) < HOLD:
+        return "wait"
+    return "ok" if vol >= LOUD else "weak"
+
+
+def stops(bars):
+    """그날 마감 기준 넘을 선·깨질 선과 다음 멈출 곳(마지막 종가 1000 기준). 앱의 story()와 같은 재료와 규칙"""
+    import ta
+    g = analyse(bars)
+    last, adj = bars[-1][6], [b[4] for b in bars]
+    lv = ta.levels(bars, bars[-1][4])
+    k = last / bars[-1][4]
+    c = [b[6] for b in bars[-252:]]
+    cand = [x * k / last * 1000 for x, _ in lv["support"] + lv["resist"]]
+    cand += [v for v in (g["m50"][-1], g["m200"][-1]) if v]
+    if max(c) / last > 1.003:
+        cand.append(max(c) / last * 1000)
+    cand += [x["now"] for x in g["lines"] if not x["broken"]]
+    for v, _ in g["profile"]["top"]:
+        if not any(abs(v / x - 1) < .01 for x in cand):
+            cand.append(v)
+    merge = lambda a: [x for j, x in enumerate(a) if not j or abs(x / a[j - 1] - 1) >= .004]
+    up = merge(sorted(x for x in cand if x > 1001))[:2]
+    dn = merge(sorted((x for x in cand if x < 999), reverse=True))[:2]
+    return {"up": [round(x, 1) for x in up], "dn": [round(x, 1) for x in dn]}
 
 
 def profile(H, L, V, last):
@@ -158,9 +194,12 @@ def kind(lines):
     return {"id": "mixed", "name": "좁아지는 모양"}
 
 
-def snap(g):
-    """비교용 기록: 그날의 선과 모양만(일봉은 빼고)"""
-    return {"d": g["d"][-1], "lines": g["lines"], "shape": g["shape"]}
+def snap(g, bars=None):
+    """비교·채점용 기록: 그날의 선과 모양, 넘을 선·깨질 선과 다음 멈출 곳(일봉은 빼고)"""
+    out = {"d": g["d"][-1], "lines": g["lines"], "shape": g["shape"]}
+    if bars:
+        out["stops"] = stops(bars)
+    return out
 
 
 def record(series_bars, days):
@@ -173,8 +212,58 @@ def record(series_bars, days):
         for s, bars in series_bars.items():
             cut = [b for b in bars if b[0] <= day]
             if cut and cut[-1][0] == day and len(cut) > 260:
-                row[s] = snap(analyse(cut))
+                row[s] = snap(analyse(cut), cut)
         if row:
             log[day] = row
     LOG.write_text("{\n" + ",\n".join(f'"{d}":{json.dumps(v, ensure_ascii=False, separators=(",", ":"))}' for d, v in sorted(log.items())) + "\n}\n", "utf-8")
     return log
+
+
+def score(log, series_bars, horizons=(5, 21)):
+    """지난 그림 채점: 그날 정한 넘을 선을 넘었나, 깨질 선을 깼나, 쉬는 구간에 머물렀나(마감 기준). 넘었다면 다음 멈출 곳에 닿았나.
+    모양은 그 뒤 오른 비율. 기록이 없거나 기간이 덜 지난 날은 기다린다"""
+    out = {}
+    for s, bars in series_bars.items():
+        days = [b[0] for b in bars]
+        pos = {d: i for i, d in enumerate(days)}
+        rows, tot = [], {str(h): {"n": 0, "up": 0, "down": 0, "stay": 0, "next": 0, "next_n": 0} for h in horizons}
+        for d in sorted(log):
+            x = log[d].get(s)
+            i = pos.get(d)
+            if not x or i is None or "stops" not in x:
+                continue
+            base = bars[i][6]
+            st = x["stops"]
+            u0 = st["up"][0] * base / 1000 if st["up"] else None
+            d0 = st["dn"][0] * base / 1000 if st["dn"] else None
+            u1 = st["up"][1] * base / 1000 if len(st["up"]) > 1 else None
+            d1 = st["dn"][1] * base / 1000 if len(st["dn"]) > 1 else None
+            row = {"d": d, "shape": x["shape"]["name"], "up": st["up"], "dn": st["dn"], "res": {}}
+            for h in horizons:
+                if i + h >= len(bars):
+                    row["res"][str(h)] = {"left": i + h - len(bars) + 1}
+                    continue
+                ev, at = "stay", None
+                for t in range(i + 1, i + h + 1):
+                    if u0 and bars[t][6] > u0:
+                        ev, at = "up", t
+                        break
+                    if d0 and bars[t][6] < d0:
+                        ev, at = "down", t
+                        break
+                nx = None
+                if ev == "up" and u1:
+                    nx = any(b[2] * b[6] / b[4] >= u1 for b in bars[at:i + h + 1])
+                if ev == "down" and d1:
+                    nx = any(b[3] * b[6] / b[4] <= d1 for b in bars[at:i + h + 1])
+                ret = bars[i + h][6] / base - 1
+                row["res"][str(h)] = {"ev": ev, "at": days[at] if at else None, "next": nx, "ret": round(ret, 4)}
+                T = tot[str(h)]
+                T["n"] += 1
+                T[ev] += 1
+                if nx is not None:
+                    T["next_n"] += 1
+                    T["next"] += nx
+            rows.append(row)
+        out[s] = {"rows": rows[-30:], "tot": tot}
+    return {"since": min(log) if log else None, "funds": out}

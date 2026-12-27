@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import aid
+import chartbt
 import fan
 import gap
 import longrec
@@ -160,7 +161,9 @@ def main():
     log = aid.record(m["date"], {s: f["aid"]["state"] for s, f in m["funds"].items()})
     m["aid"] = aid.score(log, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     flog = fan.record(m["date"], {s: f["fan"] for s, f in m["funds"].items()})
-    trend.record(bars, list(flog))  # 비교용: 범위를 기록한 날마다 그날의 추세선도 남긴다
+    tlog = trend.record(bars, list(flog))  # 비교용: 범위를 기록한 날마다 그날의 추세선도 남긴다
+    m["chartlog"] = trend.score(tlog, bars)  # 지난 그림 채점
+    m["chartbt"] = {s: chartbt.run(bars[s]) for s in chartbt.SYMS if len(bars[s]) > chartbt.START + 300}  # 돌파·모양의 과거 성적
     m["fan"] = fan.score(flog, {s: ([b[0] for b in v], [b[4] for b in v]) for s, v in bars.items()})
     out.write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
     print("지표 갱신", m["date"])
