@@ -96,3 +96,14 @@ body.noscroll{overflow:hidden}
 /* 거래량: 매물대, 폭발한 날 */
 .vp{fill:var(--mut);opacity:.22}.vp.top{opacity:.5}svg text.spk{font-size:11px;fill:#e8890c}.kvp{border-top:6px solid var(--mut);opacity:.5}
 .tools{grid-template-columns:1fr 1fr 1fr}.tools .more{font-size:14px;padding:4px}.ech{font-weight:700;margin-top:12px!important}.lnk{color:var(--ac);font-weight:600;min-height:32px;padding:0}
+
+/* 세 갈래 기준선과 구역 */
+.zu{fill:var(--up);opacity:.07}.zm{fill:var(--mut);opacity:.16}.zd{fill:var(--dn);opacity:.07}.dim{opacity:.03!important}
+.ref{stroke-width:1.4}.ref.up{stroke:var(--up)}.ref.dn{stroke:var(--dn)}.ref.r0{stroke-width:2.6}.ref.r1{stroke-dasharray:7 4}.ref.r2{stroke-dasharray:2 4}.ref.dim{opacity:.15!important}
+.chip.up{fill:var(--up)}.chip.dn{fill:var(--dn)}.chip.r1,.chip.r2{opacity:.82}.chip.dim{opacity:.25}svg text.chipt{fill:#fff;font-weight:600}
+.am.up{fill:var(--up)}.am.dn{fill:var(--dn)}.scn{stroke-dasharray:none;stroke-width:1.8}.scn.dim{opacity:.15}.nowd{fill:var(--ink);stroke:var(--pn);stroke-width:2}
+svg text.zt2{font-size:11px;font-weight:700;fill:var(--mut);paint-order:stroke;stroke:var(--pn);stroke-width:3px}svg text.zt2.dim{opacity:.3}
+button.ec{display:block;width:100%;text-align:left;font:inherit;line-height:1.55;margin:8px 0;padding:6px 10px;border-radius:0 8px 8px 0;border-left:3px solid var(--mut)}button.ec.up{border-color:var(--up);color:var(--up)}button.ec.dn{border-color:var(--dn);color:var(--dn)}button.ec.on{background:var(--pn)}
+
+.zu,.zd{opacity:.05}.refs{margin-top:8px}.refs .row b{font-size:14px;max-width:62%}.refs .row b.up{color:var(--up)}.refs .row b.dn{color:var(--dn)}
+.rk{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}.rk.up{border-color:var(--up)}.rk.dn{border-color:var(--dn)}.rk.r1{border-top-style:dashed}.rk.r2{border-top-style:dotted}
