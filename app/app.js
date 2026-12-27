@@ -598,17 +598,18 @@ function judgeBox(m) {
 function stateBox(m) {
   const s = m.state; if (!s) return null;
   const P = v => Math.round(v * 100), yr = +s.since.slice(0, 4);
-  const gl = s.gap_rank >= .8 ? '평균보다 많이 높은 편' : s.gap_rank <= .2 ? '평균보다 많이 낮은 편' : '보통 범위', vl = s.vol_rank >= .8 ? '평소보다 커요' : s.vol_rank <= .2 ? '평소보다 잔잔해요' : '보통이에요';
+  const gl = s.gap_rank >= .8 ? '지난 10년보다 높이 뜬 편' : s.gap_rank <= .2 ? '지난 10년보다 낮은 편' : '지난 10년의 보통 범위', vl = s.vol_rank >= .8 ? '평소보다 커요' : s.vol_rank <= .2 ? '평소보다 잔잔해요' : '보통이에요';
   const dl = s.dd > -.01 ? '최고점 근처예요' : s.dd_rank <= .2 ? '꽤 많이 내려온 편' : s.dd_rank >= .6 ? '조금 내려온 편' : '중간쯤 내려온 편';
   const day = v => (v / Math.sqrt(252) * 100).toFixed(1) + '%';
-  const item = (name, val, lab, rank, txt) => el('div', {className: 'st'}, el('div', {className: 'row'}, t('span', name), t('b', val, 'num')), t('p', lab, 'stl'), gauge(P(rank), [0, 50, 100]), t('p', txt, 'mut'));
+  const bar = (v, a, z) => { const e = (x, y, w, o) => { const q = SVG('text', {x, y, ...o}); q.textContent = w; return q; }; return SVG('svg', {viewBox: '0 0 300 34', class: 'gau', 'aria-hidden': 'true'}, SVG('rect', {x: 0, y: 6, width: 300, height: 8, rx: 4, class: 'trk'}), SVG('line', {x1: 150, x2: 150, y1: 3, y2: 17, class: 'lev'}), e(0, 31, a, {}), e(150, 31, '가운데', {'text-anchor': 'middle'}), e(300, 31, z, {'text-anchor': 'end'}), SVG('circle', {cx: Math.max(7, Math.min(293, v * 3)), cy: 10, r: 7, class: 'dot'})); };
+  const item = (name, val, lab, rank, txt, a, z) => el('div', {className: 'st'}, el('div', {className: 'row'}, t('span', name), t('b', val, 'num')), t('p', lab, 'stl'), bar(P(rank), a, z), t('p', txt, 'mut'));
   return sec('card1 state', el('div', {className: 'hd'}, t('h2', '지금 상태'), t('span', '예측 아님', 'jd')),
     t('p', `최고점에서 ${dl === '최고점 근처예요' ? '거의 안 내려왔고' : pc(s.dd) + ' 내려왔고'}, 200일 평균과의 거리는 ${gl}이고, 흔들림은 ${vl}.`, 'verdict small'),
-    el('div', {className: 'kpis'}, [['최고점에서', pc(s.dd)], ['200일 평균보다', pc(s.gap)], ['흔들림', vl.replace('이에요', '').replace('해요', '함').replace('커요', '큼')]].map(([l, v]) => el('div', {className: 'kpi'}, t('small', l), t('b', v, 'num')))),
+    el('div', {className: 'kpis'}, [['최고점에서', pc(s.dd)], ['200일 평균보다', pc(s.gap)], ['흔들림', s.vol_rank >= .8 ? '큰 편' : s.vol_rank <= .2 ? '잔잔한 편' : '보통']].map(([l, v]) => el('div', {className: 'kpi'}, t('small', l), t('b', v, 'num')))),
     el('details', {}, t('summary', '지난 10년과 견주어 보기'),
-    item('최고점에서', pc(s.dd), dl, s.dd_rank, `가장 높았던 날은 ${ymd(s.top)}이에요. 지난 10년의 날 중 ${P(s.dd_rank)}%는 이보다 더 많이 내려와 있었어요. 점이 오른쪽일수록 최고점에 가까워요.`),
-    item('200일 평균보다', pc(s.gap), gl, s.gap_rank, `지난 10년의 날 중 ${P(s.gap_rank)}%는 지금보다 평균에 더 가깝거나 아래였어요. 점이 오른쪽일수록 평균보다 높이 떠 있어요.`),
-    item('최근 한 달 흔들림', `하루 약 ${day(s.vol)}`, vl, s.vol_rank, `지난 10년 보통은 하루 약 ${day(s.vol_usual)}이에요. 지난 10년의 날 중 ${P(s.vol_rank)}%는 지금보다 잔잔했어요.`),
+    item('최고점에서', pc(s.dd), dl, s.dd_rank, `가장 높았던 날은 ${ymd(s.top)}이에요. 지난 10년의 날 중 ${P(s.dd_rank)}%는 이보다 더 많이 내려와 있었어요. 점이 오른쪽일수록 최고점에 가까워요.`, '많이 내려옴', '최고점 근처'),
+    item('200일 평균보다', pc(s.gap), gl, s.gap_rank, `지난 10년의 날 중 ${P(s.gap_rank)}%는 지금보다 평균에 더 가깝거나 아래였어요. 점이 오른쪽일수록 평균보다 높이 떠 있어요.`, '평균 아래', '평균 위'),
+    item('최근 한 달 흔들림', `하루 약 ${day(s.vol)}`, vl, s.vol_rank, `지난 10년 보통은 하루 약 ${day(s.vol_usual)}이에요. 지난 10년의 날 중 ${P(s.vol_rank)}%는 지금보다 잔잔했어요.`, '잔잔함', '흔들림 큼'),
       t('p', `앞날을 맞히는 숫자가 아니라, 지금 자리를 ${yr}년부터의 날들과 견준 거예요.`, 'mut')),
     t('p', '오를지 내릴지가 아니라 지금 어디쯤 있는지예요. 사거나 팔라는 뜻이 아니에요.', 'mut'));
 }
