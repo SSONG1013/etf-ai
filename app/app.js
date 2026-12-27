@@ -471,7 +471,19 @@ function candle(m) {
       el('div', {className: 'row'}, t('span', '판정'), bdg(done(rc).length < 10 ? 'few' : 'ref')), t('p', '기사는 2026년 10월부터 모았어요. 겹치지 않는 사례가 10번 넘게 쌓이면 판정을 붙여요.', 'mut')] : [];
     const Dg = [t('h3', 'D. 배지 읽는 법'), el('div', {className: 'bdgs'}, ['ok', 'ref', 'few', 'bad'].map(k => el('span', {}, bdg(k), ' ', {ok: '겹치지 않는 사례 10번 이상, 평소와의 차이가 우연 범위 밖, 앞·뒤 절반 기록 모두 같은 방향', ref: '사례는 충분하지만 평소와 크게 다르지 않아요', few: '사례가 10번 미만이라 아직 판단할 수 없어요', bad: '흔히 아는 것과 반대로 나왔어요'}[k]))),
       t('p', '판정 기준은 미리 정해 두고 결과를 보고 바꾸지 않아요. 어떤 판정이든 확률 숫자에는 넣지 않아요.', 'mut')];
-    return el('details', {className: 'trust'}, el('summary', {}, '이 그림 믿어도 될까요?', past && st ? t('span', ' ', bdg(st.hold.grade)) : null), A, B1, B2, C, Dg); };
+    /* AI 예측과 실제: 몇 번 중 몇 번 맞았나 */
+    const SC = D.M.score || {}, op = SC.open?.by?.[sym], fn = D.M.fan?.funds?.[sym]?.['5'], cl5 = CL?.tot?.['5'];
+    const nm = (n, k) => n ? `${n}번 중 ${k}번 일치` : '채점 기다리는 중', pend = (d, h) => d ? `첫 채점 ${later(d, +h)}` : '채점 기다리는 중';
+    const rowsP = [['다음 장 위로·아래로 열릴지', op ? nm(op[0], op[1]) : '채점 기다리는 중', '위로 열릴 확률을 50%보다 높게 말했는데 위로 열렸거나, 낮게 말했는데 아래로 열렸으면 일치'],
+      ['다음 장 첫 가격이 예상 폭 안', op ? nm(op[0], op[2]) : '채점 기다리는 중', '첫 가격이 열 번 중 여덟 번 폭 안에 들어왔으면 일치'],
+      ['1주 뒤 가격이 앞으로의 범위 안', fn?.n ? nm(fn.n, Math.round(fn.in80 * fn.n)) : '채점 기다리는 중', '1주 뒤 가격이 열 번 중 여덟 번 범위 안에 들어왔으면 일치'],
+      ...HZ.map(([h, l]) => { const x = SC.up?.[h], b = x?.by?.[sym]; return [`${l} 뒤 오를 확률`, b?.[0] ? nm(b[0], b[1]) : pend(x?.first, h), '50%보다 높게 말했는데 올랐거나, 낮게 말했는데 내렸으면 일치']; }),
+      ['차트 한 달 흐름 (평소보다 강함·약함)', SC.chart?.by?.[sym]?.[0] ? nm(...SC.chart.by[sym]) : pend(SC.chart?.first, 21), '평소 한 달 수익률과 견줘 말한 방향대로 움직였으면 일치'],
+      ['넘은 뒤 다음 멈출 곳까지 닿음 (1주)', cl5?.next_n ? nm(cl5.next_n, cl5.next) : '채점 기다리는 중', '넘을 선을 넘거나 깨질 선을 깬 뒤 1주 안에 다음 멈출 곳에 닿았으면 일치']];
+    const doneP = rowsP.filter(r => /일치$/.test(r[1])), AI = [t('h3', 'AI 예측과 실제'), t('p', doneP.length ? `지금까지 채점된 ${doneP.length}가지 예측의 결과예요. 기간이 지나야 채점돼서 긴 기간은 아직 비어 있어요.` : '아직 기간이 지난 예측이 없어요.', 'mut'),
+      rowsP.map(([a, b, how]) => el('details', {className: 'it sc'}, el('summary', {}, el('div', {className: 'row'}, t('span', a), t('b', b, /일치$/.test(b) ? 'num' : 'num mut'))), t('p', how, 'mut'))),
+      t('p', '사례가 적을 때의 일치 비율은 우연일 수 있어요. 아래 과거 성적의 배지 기준(겹치지 않는 사례 10번 이상)을 함께 보세요.', 'mut')];
+    return el('details', {className: 'trust'}, el('summary', {}, '성적표', past && st ? t('span', ' ', bdg(st.hold.grade)) : null), AI, A, B1, B2, C, Dg); };
   const refRows = () => { const R = [...S.up.map((x, k) => ['up', k, x]), ...S.dn.map((x, k) => ['dn', k, x])]; return R.length ? el('div', {className: 'refs'}, t('p', '차트의 기준선', 'ech'), R.map(([c, k, x]) => el('div', {className: 'row'}, el('span', {}, t('i', '', `rk ${c} r${k}`), `${c === 'up' ? '①' : '③'} ${[['넘을 선', '다음 멈출 곳', '그다음 멈출 곳'], ['깨질 선', '다음 멈출 곳', '그다음 멈출 곳']][c === 'up' ? 0 : 1][k]}`), t('b', x.long, c)))) : null; };
   const T0 = trustBox();
   return [ctl(), B0, t('p', '두 손가락으로 벌리거나 마우스 휠로 확대하고, 옆으로 끌면 지난 날짜로 옮겨요.', 'mut'), lgd(), layers(), toggles, refRows(), easy(),

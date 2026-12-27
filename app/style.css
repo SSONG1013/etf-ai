@@ -123,3 +123,4 @@ svg text.chipt.s{font-size:10.5px}svg text.chipt.b{font-size:12px}svg text.bbt.s
 /* 신뢰도 */
 .bdg{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border:1px solid var(--ln);border-radius:10px;white-space:nowrap;color:var(--mut)}.bdg.okb{color:var(--ac);border-color:var(--ac)}.bdg.badb{color:#e8890c;border-color:#e8890c}
 .trust{margin-top:12px}.trust>summary{gap:8px}.trust h3{margin:14px 0 4px}.trust .row>span:first-child{flex:1}.trust .row .bdg{flex:none;align-self:center}.bdgs{display:grid;gap:6px;font-size:14px;color:var(--mut)}
+.it.sc summary{padding:4px 0}.it.sc summary::after{display:none}.it.sc .row span{color:var(--ink)}

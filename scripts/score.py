@@ -31,7 +31,7 @@ def score(folder, series):
     pos = {s: {d: i for i, d in enumerate(v[0])} for s, v in series.items()}
     for h in H:
         ai = base = news = n = 0
-        idx = []
+        idx, by, first = [], {}, None  # by: 종목별 [채점 수, 맞힌 수]. 50%보다 높게 말했는데 올랐거나, 낮게 말했는데 내렸으면 맞힘
         for a in runs:
             for s, f in a["funds"].items():
                 i, c, o = pos[s].get(a["date"]), series[s][1], f["outlook"]["h"].get(str(h))
@@ -39,11 +39,16 @@ def score(folder, series):
                     continue
                 y = c[i + h] > c[i]
                 ai, base, n = ai + (o["up"] / 100 - y) ** 2, base + (o["base"] / 100 - y) ** 2, n + 1
+                if o["up"] != 50:
+                    b = by.setdefault(s, [0, 0])
+                    b[0], b[1] = b[0] + 1, b[1] + ((o["up"] > 50) == y)
                 news += ((o["base"] + o.get("news", 0)) / 100 - y) ** 2
                 idx.append(i if s == "QQQ" else -1)
         ep = independent(sorted(i for i in idx if i >= 0), h)
-        res["up"][str(h)] = {"n": n, "ep": ep, "ai": ai / n if n else None, "base": base / n if n else None, "news": news / n if n else None}
+        first = next((a["date"] for a in runs if str(h) in a["funds"]["QQQ"]["outlook"]["h"]), None)
+        res["up"][str(h)] = {"n": n, "ep": ep, "ai": ai / n if n else None, "base": base / n if n else None, "news": news / n if n else None, "by": by, "first": first}
     ok = n = 0
+    cby = {}
     for a in runs:
         for s, f in a["funds"].items():
             i, c, lean = pos[s].get(a["date"]), series[s][1], f["chart"]["lean"]
@@ -53,9 +58,12 @@ def score(folder, series):
             sd = math.sqrt(sum(math.log(c[k + 1] / c[k]) ** 2 for k in range(i - 252, i)) / 252 * 21)
             usual = sorted(c[k + 21] / c[k] - 1 for k in range(max(0, i - 2520), i - 20))
             r -= usual[len(usual) // 2]  # 평소 한 달 수익률과의 차이
-            ok += r > 0 if lean == "up" else r < 0 if lean == "down" else abs(r) < .5 * sd
+            good = r > 0 if lean == "up" else r < 0 if lean == "down" else abs(r) < .5 * sd
+            ok += good
             n += 1
-    res["chart"] = {"n": n, "hit": ok / n if n else None}
+            b = cby.setdefault(s, [0, 0])
+            b[0], b[1] = b[0] + 1, b[1] + good
+    res["chart"] = {"n": n, "hit": ok / n if n else None, "by": cby, "first": runs[0]["date"] if runs else None}
     for s, (days, c) in series.items():
         mine = even = 0.0
         months, seen = 0, set()
@@ -76,7 +84,7 @@ def score(folder, series):
 
 def score_open(folder, bars):
     """휴장 중에 낸 개장 예측을 실제 시가로 채점한다."""
-    r = {"n": 0, "days": 0, "ai": None, "base": None, "hit": None}
+    r = {"n": 0, "days": 0, "ai": None, "base": None, "hit": None, "by": {}}  # by: 종목별 [채점 수, 방향 맞힘, 폭 안에 들어옴]
     ai = base = hit = 0
     for a in load(folder):
         seen = False
@@ -86,6 +94,8 @@ def score_open(folder, bars):
                 continue
             g = bars[s][i][1] / bars[s][i - 1][4] - 1
             ai, base, hit = ai + (x["up"] / 100 - (g > 0)) ** 2, base + (x["base"] / 100 - (g > 0)) ** 2, hit + (x["p10"] <= g <= x["p90"])
+            b = r["by"].setdefault(s, [0, 0, 0])
+            b[0], b[1], b[2] = b[0] + 1, b[1] + ((x["up"] > 50) == (g > 0)), b[2] + (x["p10"] <= g <= x["p90"])
             r["n"], seen = r["n"] + 1, True
         r["days"] += seen
     if r["n"]:
