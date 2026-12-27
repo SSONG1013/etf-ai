@@ -5,6 +5,7 @@
 - 꺾인 자리(고점·저점): 앞뒤 5거래일 안에서 가장 높거나 낮은 날
 - 추세선 후보: 최근 꺾인 자리 두 곳을 이은 선(로그 가격). 두 점 사이에 종가가 선을 넘으면 버린다
 - 닿은 횟수: 다른 꺾인 자리가 선에서 '보통 하루 폭'의 0.6배 안에 있으면 닿은 것으로 센다
+- 고르기: 닿은 횟수가 많고, 최근이고, 지금 가격에 가까운 선
 - 돌파: 마지막으로 닿은 뒤 종가가 선을 그 폭보다 크게 넘은 첫날. 30거래일보다 오래전에 넘은 선은 버린다
 - 모양: 남은 두 선의 기울기(한 달 기준)로 고른다
 값은 마지막 종가를 1000으로 본 값과 날짜로 적는다. 앞으로의 연장은 앱이 한 달(21거래일)까지만 그린다.
@@ -20,6 +21,7 @@ FRESH = 120     # 추세선의 두 번째 점은 최근 이 거래일 안이어�
 STALE = 30      # 이보다 오래전에 넘은 선은 버린다
 FLAT = .01      # 한 달 기울기가 이보다 작으면 평평하다고 본다
 REACH = 21      # 앞으로 이어 그릴 최대 거래일
+NEAR = 150      # 지금 가격에서 멀리 떨어진 선일수록 덜 고른다(1% 떨어질 때마다 1.5점)
 LOG = Path(__file__).resolve().parent.parent / "data" / "trend_log.json"
 
 
@@ -61,12 +63,15 @@ def best_line(P, C, piv, up, tol, n):
             f = lambda t: P[i] + k * (t - i)
             if any(s * (C[t] - f(t)) > tol for t in range(i, j + 1)):
                 continue  # 두 점 사이에서 종가가 선을 넘었다
-            touch = [t for t in piv if t >= i and abs(P[t] - f(t)) <= tol]
+            touch = []
+            for t in piv:  # 며칠 사이로 붙어 있는 점은 한 번으로 센다
+                if t >= i and abs(P[t] - f(t)) <= tol and (not touch or t - touch[-1] > WING):
+                    touch.append(t)
             last = max(touch)
             brk = next((t for t in range(last + 1, n) if s * (C[t] - f(t)) > tol), None)
             if brk is not None and brk < n - STALE:
                 continue
-            score = len(touch) * 10 + j / n * 5 + (j - i) / n * 3
+            score = len(touch) * 10 + j / n * 20 + (j - i) / n * 3 - NEAR * abs(f(n - 1) - C[n - 1])
             if best is None or score > best[0]:
                 best = (score, i, k, touch, brk)
     return best
