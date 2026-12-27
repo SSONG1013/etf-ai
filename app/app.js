@@ -267,7 +267,7 @@ function pastCheck(K, P, h0) {
 }
 /* 신뢰도 배지(판정 기준은 scripts/chartbt.py에 고정) */
 const BG = {ok: ['✅ 통과', 'okb'], diff: ['평소와 달랐어요', ''], ref: ['◻ 참고용', ''], few: ['⋯ 사례 부족', ''], bad: ['⚠ 통념과 반대', 'badb']}, bdg = g => t('span', (BG[g] || BG.few)[0], 'bdg ' + (BG[g] || BG.few)[1]);
-const STG = {wait: '확인 대기', back: '되돌아옴(가짜 돌파)', ok: '확인됨', weak: '확인됨(거래량 약함)'};
+const STG = {wait: '확인 대기', back: '되돌아옴(가짜 돌파)', thin: '애매함(선 가까이 머묾)', ok: '확인됨', weak: '확인됨(거래량 약함)'};
 /* 돌파한 날 앞뒤 1거래일 안의 관련 기사(그 종목에 비중이 있는 산업이나 시장 전체, 좋음·나쁨 판정이 있는 것) */
 function newsNear(K, d) { const T = D.T; if (!T) return []; const i = K.d.indexOf(d), lo = K.d[Math.max(0, i - 1)] || d, hi = K.d[Math.min(K.d.length - 1, i + 1)] || d;
   return T.news.filter(x => x.z && x.d >= lo && x.d <= hi && (x.h === 'market' || T.themes.find(g => g.id === x.h)?.on[sym])); }
@@ -290,7 +290,7 @@ function story(m, f) {
   const force = b => b == null ? '' : ` 그날 거래량은 평소의 ${b}%로 ${b >= 150 ? '힘이 많이 실린' : b >= 110 ? '힘이 꽤 실린' : b < 90 ? '조용한(힘이 약한)' : '보통 힘의'} 넘음이에요.`;
   const brk = lines.filter(l => l.x.broken && l.i2 >= N - 60).map(l => { const r = l.x.kind === 'resist', fall = l.x.slope < 0;
     return {k: 'past', i: l.i2, v: l.at(l.i2), short: `${md(l.x.broken)} ${r ? (fall ? '내려가던 선 위로 넘음' : '오르던 천장선 넘음') : (fall ? '내려가던 바닥선 깸' : '오르던 바닥선 깸')}${l.x.bvol != null ? ` (거래량 ${l.x.bvol}%)` : ''}`,
-      long: `${md(l.x.broken)}, ${r ? (fall ? '내려가던 선을 위로 넘었어요 = 떨어지던 힘이 약해졌다는 신호예요' : '올라가던 천장선까지 넘었어요 = 오르는 힘이 더 세졌다는 신호예요') : (fall ? '내려가던 바닥선마저 깼어요 = 내리는 힘이 더 세졌다는 신호예요' : '올라가던 바닥선 아래로 내려갔어요 = 오르던 힘이 약해졌다는 신호예요')}.${force(l.x.bvol)}${l.x.stage ? ` 돌파 확인: 2일 유지 ${l.x.stage === 'back' ? '✗' : l.x.stage === 'wait' ? '(기다리는 중)' : '✓'} · 거래량 150% 이상 ${l.x.bvol >= 150 ? '✓' : '✗'} → ${STG[l.x.stage]}.` : ''}`, stage: l.x.stage, kind: l.x.kind, d: l.x.broken}; });
+      long: `${md(l.x.broken)}, ${r ? (fall ? '내려가던 선을 위로 넘었어요 = 떨어지던 힘이 약해졌다는 신호예요' : '올라가던 천장선까지 넘었어요 = 오르는 힘이 더 세졌다는 신호예요') : (fall ? '내려가던 바닥선마저 깼어요 = 내리는 힘이 더 세졌다는 신호예요' : '올라가던 바닥선 아래로 내려갔어요 = 오르던 힘이 약해졌다는 신호예요')}.${force(l.x.bvol)}${l.x.stage ? ` 돌파 확인: 2일 유지 ${l.x.stage === 'back' ? '✗ (선 안쪽으로 다시 들어옴)' : l.x.stage === 'thin' ? '△ (바깥이지만 선에 너무 가까움)' : l.x.stage === 'wait' ? '(기다리는 중)' : '✓'} · 거래량 150% 이상 ${l.x.bvol >= 150 ? '✓' : '✗'} → ${STG[l.x.stage]}.` : ''}`, stage: l.x.stage, kind: l.x.kind, d: l.x.broken}; });
   const v = K.v[N - 1], g200 = K.m200[N - 1] ? K.m200[N - 1] / 1000 - 1 : null;
   const where = `${g200 == null ? '' : `가격은 200일 평균선보다 ${(Math.abs(g200) * 100).toFixed(1)}% ${g200 > 0 ? '아래' : '위'}에 있어요. `}머리 위 가까운 자리: ${up[0]?.long || '없음'} · 발밑: ${dn[0]?.long || '없음'}`;
   const vol = `오늘 거래량은 평소의 ${v}%예요. ${v < 70 ? '조용한 편이라 움직임에 힘이 아직 덜 실렸어요.' : v > 130 ? '평소보다 북적여서 움직임에 힘이 실렸어요.' : '평소와 비슷해요.'}`;
@@ -356,7 +356,7 @@ function plot(m, W, H, big) {
   for (const ln of lines.filter(l => ly.tl || fresh(l))) { const [, c0] = SG[ln.x.kind], c = c0 + (fresh(ln) ? (hl === 'past' ? ' hi' : hl ? ' dim' : '') : ''), a = Math.max(ln.i1, s0), b = Math.min(ln.i2, N - 1), e = ext(ln);
     if (b > a) P_.append(SVG('line', {x1: X(a), y1: Y(ln.at(a)), x2: X(b), y2: Y(ln.at(b)), class: 'tl ' + c}));
     if (e > b) P_.append(SVG('line', {x1: X(b), y1: Y(ln.at(b)), x2: X(e), y2: Y(ln.at(e)), class: 'tl ' + c + ' ext'}));
-    if (ln.x.broken && ln.i2 >= s0 && ln.i2 <= E) { const by = Y(ln.at(ln.i2)), lift = ln.x.kind === 'resist' ? 1 : -1; P_.append(SVG('circle', {cx: X(ln.i2), cy: by, r: 7, class: 'brk ' + c, 'stroke-width': ln.x.bvol >= 150 ? 4.5 : ln.x.bvol >= 110 ? 3 : 1.5}), txt(X(ln.i2), by + lift * 22, `${md(ln.x.broken)} ${ln.x.kind === 'resist' ? '위로 넘음' : '아래로 깸'}${ln.x.stage ? ' · ' + STG[ln.x.stage].replace('(가짜 돌파)', '') : ''}`, {class: 'brkt ' + c, 'text-anchor': 'middle'})); }
+    if (ln.x.broken && ln.i2 >= s0 && ln.i2 <= E) { const by = Y(ln.at(ln.i2)), lift = ln.x.kind === 'resist' ? 1 : -1; P_.append(SVG('circle', {cx: X(ln.i2), cy: by, r: 7, class: 'brk ' + c, 'stroke-width': ln.x.bvol >= 150 ? 4.5 : ln.x.bvol >= 110 ? 3 : 1.5}), txt(X(ln.i2), by + lift * 22, `${md(ln.x.broken)} ${ln.x.kind === 'resist' ? '위로 넘음' : '아래로 깸'}${ln.x.stage ? ' · ' + STG[ln.x.stage].replace(/\(.*\)/, '') : ''}`, {class: 'brkt ' + c, 'text-anchor': 'middle'})); }
     ln.x.touch.forEach(([d, v], k) => { const i = K.d.indexOf(d); if (i < s0) return; const y = Y(v) + (ln.x.kind === 'resist' ? -13 : 13); P_.append(SVG('circle', {cx: X(i), cy: y, r: 7, class: 'pv ' + c}), txt(X(i), y + 4, k + 1, {class: 'pvt', 'text-anchor': 'middle'})); }); }
   if (inv != null && ly.inv) P_.append(SVG('line', {x1: X(N - 1), x2: X(N - 1 + Math.max(f, 3)), y1: Y(inv), y2: Y(inv), class: 'inv'}));
   /* 매물대: 오른쪽 끝에서 왼쪽으로 뻗는 가로 막대. 많이 사고판 칸은 진하게 */
@@ -462,7 +462,7 @@ function candle(m) {
     const B1 = CB ? [t('h3', 'B. 이런 돌파는 과거에 어땠나요?'), past && st ? [t('p', `${md(past.d)} 돌파는 '${STG[past.stage] || '확인 대기'}' 단계예요. ${CB.since.slice(0, 4)}년부터 같은 규칙으로 찾은 ${past.kind === 'resist' ? '위로 넘은' : '아래로 깬'} 돌파 가운데 같은 단계였던 경우예요.`),
         el('div', {className: 'row'}, t('span', `21일 뒤에도 선 ${past.kind === 'resist' ? '위' : '아래'}에 남음 ${pc0(st.hold.p)} (전체 돌파 ${pc0(st.hold.base)}) · 사례 ${st.hold.ep}번`), bdg(st.hold.grade)),
         el('div', {className: 'row'}, t('span', `21일 뒤 오른 비율 ${pc0(st.up.p)} (평소 ${pc0(st.up.base)}) · 사례 ${st.up.ep}번`), bdg(st.up.grade)),
-        el('details', {}, t('summary', '단계별로 모두 보기'), ['ok', 'weak', 'back'].map(k => { const z = kb[k]; return el('div', {className: 'row'}, t('span', `${STG[k]}: 남음 ${pc0(z.hold.p)} · 오름 ${pc0(z.up.p)} · 사례 ${z.up.ep}번`), bdg(z.up.grade)); }), t('p', '확인 규칙: 마감 가격이 선 바깥에서 끝나고, 다음 2거래일도 바깥에서 끝나고, 넘은 날 거래량이 평소의 150% 이상이면 확인됨이에요.', 'mut'))]
+        el('details', {}, t('summary', '단계별로 모두 보기'), ['ok', 'weak', 'thin', 'back'].filter(k => kb[k]).map(k => { const z = kb[k]; return el('div', {className: 'row'}, t('span', `${STG[k]}: 남음 ${pc0(z.hold.p)} · 오름 ${pc0(z.up.p)} · 사례 ${z.up.ep}번`), bdg(z.up.grade)); }), t('p', '확인 규칙: 마감 가격이 선 바깥에서 끝나고, 다음 2거래일도 바깥에서 끝나고, 넘은 날 거래량이 평소의 150% 이상이면 확인됨이에요.', 'mut'))]
       : t('p', '최근 60거래일 안에 넘은 추세선이 없어요.', 'mut')] : [];
     const sh = CB?.shapes[K.shape.id], B2 = sh ? [t('h3', `지금 모양 '${K.shape.name}'은 과거에 어땠나요?`), ...['21', '63'].map(h => { const z = sh[h]; return z?.n ? el('div', {className: 'row'}, t('span', `${h === '21' ? '1개월' : '3개월'} 뒤 오른 비율 ${pc0(z.p)} (평소 ${pc0(z.base)}) · 사례 ${z.ep}번`), bdg(z.grade)) : null; })] : [];
     const rc = (CB?.recent || []).map(e => ({...e, nw: newsNear(K, e.d)})), withN = rc.filter(e => e.nw.length), noN = rc.filter(e => !e.nw.length), done = a => a.filter(e => e.hold != null);
