@@ -79,10 +79,11 @@ def run(bars):
         ev = [e for e in events if e["kind"] == kind and "up" in e]
         allb = sum(e["up"] for e in ev) / len(ev) if ev else base[21]
         g = {}
-        for key, sel in (("ok", ("ok",)), ("weak", ("weak",)), ("back", ("back",)), ("all", ("ok", "weak", "back"))):
-            e = [x for x in ev if x["stage"] in sel]
-            g[key] = {"up": stat([x["up"] for x in e], [x["i"] for x in e], base[21], side, H),
-                      "hold": stat([x["hold"] for x in e], [x["i"] for x in e], sum(x["hold"] for x in ev) / len(ev) if ev else .5, 1, H)}
+        hb = sum(x["hold"] for x in ev) / len(ev) if ev else .5
+        for key, sel, k in (("ok", ("ok",), 1), ("weak", ("weak",), 1), ("thin", ("thin",), 0), ("back", ("back",), -1), ("all", ("ok", "weak", "thin", "back"), 0)):
+            e = [x for x in ev if x["stage"] in sel]  # k: 확인된 돌파는 통념대로면 더 버티고, 되돌아온 돌파는 덜 버틴다
+            g[key] = {"up": stat([x["up"] for x in e], [x["i"] for x in e], base[21], side * k, H),
+                      "hold": stat([x["hold"] for x in e], [x["i"] for x in e], hb, k, H)}
         brk[kind] = g
     expect = {"upch": 1, "up_break": 1, "dnch": -1, "down_break": -1}
     shp = {}

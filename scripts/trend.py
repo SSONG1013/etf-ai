@@ -122,11 +122,13 @@ HOLD, LOUD = 2, 150  # 돌파 확인: 다음 2거래일도 마감이 선 바깥,
 
 
 def stage(f, LC, brk, s, tol, vol):
-    """돌파 확인 단계. f는 로그 가격 선. wait 확인 대기, back 되돌아옴(가짜 돌파), ok 확인됨, weak 확인됨(거래량 약함)"""
-    after = [s * (LC[t] - f(t)) > tol for t in range(brk + 1, min(len(LC), brk + 1 + HOLD))]
-    if not all(after):
-        return "back"
-    if len(after) < HOLD:
+    """돌파 확인 단계. f는 로그 가격 선. wait 확인 대기, back 되돌아옴(선 안쪽 마감), thin 애매함(선에 너무 가까움), ok 확인됨, weak 확인됨(거래량 약함)"""
+    gap = [s * (LC[t] - f(t)) for t in range(brk + 1, min(len(LC), brk + 1 + HOLD))]
+    if any(x <= 0 for x in gap):
+        return "back"  # 선 안쪽으로 다시 들어와 마감
+    if any(x <= tol for x in gap):
+        return "thin"  # 바깥이지만 선에 너무 가까워 확인되지 않음
+    if len(gap) < HOLD:
         return "wait"
     return "ok" if vol >= LOUD else "weak"
 
