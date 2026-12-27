@@ -162,7 +162,7 @@ function longBox() {
 }
 /* 다섯 기간 오를 확률 막대그림: 막대는 확률, 가는 선은 범위(lo~hi), 점선은 50% */
 function hzBars(H5) {
-  const hz = hzOf(H5), W = Math.min(innerWidth, 640) - 64, rh = 30, Hh = hz.length * rh + 22, L = 62, R = 44, X = v => L + (W - L - R) * v / 100;
+  const hz = hzOf(H5), W = Math.min(vw(), 640) - 64, rh = 30, Hh = hz.length * rh + 22, L = 62, R = 44, X = v => L + (W - L - R) * v / 100;
   const g = SVG('svg', {width: W, height: Hh, viewBox: `0 0 ${W} ${Hh}`, class: 'hzb', role: 'img', 'aria-label': hz.map(([h, l]) => `${l} 뒤 ${H5[h].up}%`).join(', ')});
   const txt = (x, y, v, o = {}) => { const e = SVG('text', {x, y, ...o}); e.textContent = v; return e; };
   hz.forEach(([h, l], k) => { const x = H5[h], y = k * rh + 6, b = band(x), main = ['126', '252'].includes(h);
@@ -177,13 +177,13 @@ const fold = (h, n, x, ...k) => sec('fold', el('details', {}, el('summary', {}, 
 function look() {
   const {L, M} = D, f = L.funds[sym], m = M.date === L.date ? M.funds[sym].outlook : {}, N = L.market.news;
   const H5 = f.outlook.h, a6 = H5['126']?.up, a12 = H5['252']?.up, sh = ['5', '21'].map(h => H5[h]?.up).filter(v => v != null);
-  const verdict = `6개월 뒤 오를 확률은 ${a6}%, 1년 뒤는 ${a12}%예요.${sh.length && Math.max(...sh) < 62 ? ' 1주·1개월처럼 짧은 기간은 동전 던지기에 가까워요.' : ''}`;
+  const verdict = `6개월 뒤 오를 확률은 ${a6}%, 1년 뒤는 ${a12}%예요.${sh.length && Math.max(...sh) < 62 ? ` ${H5['5'] ? '1주·1개월' : '1개월'}처럼 짧은 기간은 동전 던지기에 가까워요.` : ''}`;
   return [head(`${sym} 전망`, verdict, null, hzBars(H5), t('p', '막대는 오를 확률, 가는 선은 그럴 수 있는 범위예요. 가운데 점선이 50%(반반)예요. 기간을 누르면 근거가 나와요.', 'mut')),
     shut(sec('', t('h2', 'AI가 쓴 전망 요약'), t('p', f.outlook.summary))), shut(longBox(), f.long ? LEAN[f.long.lean] : null), shut(sec('', t('h2', '확률은 어떻게 만들었나요?'), t('p', `과거 주가로 구한 계산값에, 뉴스 메뉴에 모은 ${mine().length}건과 차트의 영향을 더했어요.`, 'mut'), el('button', {className: 'more', onclick: () => go('')}, '바탕이 된 뉴스 보기'))),
     ...hzOf(f.outlook.h).map(([h, n]) => {
       const x = f.outlook.h[h], g = m[h], part = (l, v) => el('span', {}, l, t('b', v ? sg(v) + '%p' : '0', dir(v))), rg = (a, b) => g ? ` (${pc(g[a], 0)} ~ ${pc(g[b], 0)})` : '';
       return fold(h, n, x, SHORT.includes(h) ? t('p', `${n}은 짧은 기간이라 참고용이에요. 길게 모을 때는 6개월 이상을 보세요.`, 'mut') : null, el('div', {className: 'hd'}, t('h2', n + ' 뒤 오를 확률'), t('span', x.up + '%', 'big num')), x.prev != null && x.prev !== x.up ? t('small', `마감 때 ${x.prev}%`) : null,
-        t('p', `${n} 뒤 지금보다 오를 가능성은 ${ten(x.up)}이에요.`, 'mut'), bandBar(x), el('div', {className: 'eq num'}, el('span', {}, '과거 기록', t('b', x.base + '%')), part('뉴스', x.news), part('그래프', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
+        t('p', `${n} 뒤 지금보다 오를 가능성은 ${ten(x.up)}이에요.`, 'mut'), bandBar(x), el('div', {className: 'eq num'}, el('span', {}, '과거 기록', t('b', x.base + '%')), part('뉴스', x.news), part('차트', x.ai), el('span', {}, '최종', t('b', x.up + '%'))),
         el('div', {className: 'sc'}, [['나쁜 경우', 'bad', 'p10', 'p25', 'dn'], ['보통', 'mid', 'p25', 'p75', ''], ['좋은 경우', 'good', 'p75', 'p90', 'up']].map(([l, k, a, b, c]) => el('p', {}, t('b', l, c), t('small', rg(a, b), 'num'), el('br'), x[k]))),
         x.by?.length ? el('details', {}, t('summary', '어떤 뉴스가 움직였나요?'), t('p', '산업을 누르면 그 뉴스로 가요.', 'mut'), groups(x.by, N).map(([id, k, v, c]) => el('button', {className: 'row to', onclick: () => go(id)}, t('span', `${k} ${c}건`), t('b', v ? sg(v, 1) + '%p' : '거의 없음', 'num ' + dir(v)))), t('h3', '영향이 큰 기사'), x.by.slice(0, 3).map(([i, v]) => art(N[i], v)), t('p', '비슷한 소식은 줄여서 세고, 오래된 소식일수록 작게 세요. 반올림 때문에 합계가 조금 다를 수 있어요.', 'mut')) : null);
     }), shut(calibBox()), shut(sec('', t('h2', '불확실한 정도는 무엇인가요?'), t('p', '점은 계산한 확률이고, 띠는 과거의 평균 성장을 잘못 짐작했을 때 확률이 바뀔 수 있는 폭이에요. 열 번 중 여덟 번쯤을 생각한 폭이에요. 띠가 50%를 품으면 오를지 내릴지 말하기 어려워요.'), t('p', '앞으로가 과거와 전혀 다르게 움직일 가능성은 들어 있지 않으므로, 실제로는 이보다 더 불확실해요.', 'mut'), M.mc?.since && t('p', `기록이 길수록 띠가 좁아져요. SPY는 같은 지수를 따르는 펀드를 이어 ${M.mc.since.SPY.slice(0, 4)}년부터, QQQ와 AIQ는 ${M.mc.since.QQQ.slice(0, 4)}년부터의 기록을 써요.`, 'mut'), t('p', '괄호 안은 그 경우의 수익률 폭이에요. 10번 중 2번꼴로 이 폭을 벗어날 수 있고, 1주·1개월처럼 짧은 전망은 동전 던지기에 가까워요.', 'mut')))];
@@ -198,11 +198,12 @@ const about = v => { const x = v * unit(); return usd(x, x < 200 ? 1 : 0); }, ab
 const ticks = (lo, hi) => { const raw = (hi - lo) / 5, p = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 5, 10].find(k => k * p >= raw) * p; return [Math.floor(lo / st) * st, Math.ceil(hi / st) * st, st]; };
 const fxNote = () => D.M.krw?.rate ? `원화는 ${md(D.M.krw.date)} 환율 1달러 = ${D.M.krw.rate.toLocaleString()}원으로 바꾼 값이에요. 지난 가격도 같은 환율로 바꿨어요.` : '환율을 받지 못해 달러만 보여 줘요.';
 /* 차트 그림 */
+const vw = () => Math.max(300, innerWidth || 0); /* 화면 폭을 아직 모를 때(0) 그림 폭이 음수가 되지 않게 */
 const SVG = (n, a, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const x in a) e.setAttribute(x, a[x]); e.append(...k.filter(Boolean)); return e; };
 const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`, ymd = d => `${d.slice(0, 4)}년 ${md(d)}`;
 const SPAN = [[22, '3개월'], [85, '1년']];
 function figure(m) {
-  const n = Math.min(span, m.shape.d.length), [d, c, a, q] = ['d', 'c', 'm', 'v'].map(k => (m.shape[k] || []).slice(-n)), W = Math.min(innerWidth, 640) - 32, H = 250, L = 46, R = 42, T = 12, B = 26;
+  const n = Math.min(span, m.shape.d.length), [d, c, a, q] = ['d', 'c', 'm', 'v'].map(k => (m.shape[k] || []).slice(-n)), W = Math.min(vw(), 640) - 32, H = 250, L = 46, R = 42, T = 12, B = 26;
   const near = [[m.support[0], '바닥'], [m.resist[0], '천장']].filter(([z]) => z).map(([[p], l]) => [1000 * (1 + p), l]), all = [...c, ...a, ...near.map(z => z[0])], u = unit(), [lo, hi, st] = ticks(Math.min(...all) * u, Math.max(...all) * u);
   const X = i => L + (W - L - R) * i / (n - 1), Y = v => T + (H - T - B) * (hi - v * u) / (hi - lo), path = v => v.map((y, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
   const g = SVG('svg', {width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'fig', tabindex: 0, role: 'img', 'aria-label': `${sym} 가격 흐름. ${ymd(d[0])} ${won(c[0])}에서 ${won(1000)}. 좌우 화살표로 날짜를 옮길 수 있어요.`});
@@ -234,7 +235,7 @@ const FH = HZ, later = (d, h) => { const x = new Date(+new Date(d + 'T00:00Z') +
 let fh = '252';
 function fanBox(m) {
   if (!m.fan || !m.shape) return null;
-  const F = [[0, 1000, 1000, 1000, 1000, 1000], ...m.fan], past = m.shape.c.slice(-43), W = Math.min(innerWidth, 640) - 32, H = 270, L = 46, R = 12, T = 12, B = 26, back = (past.length - 1) * 3, sel = F.find(p => p[0] === +fh), end = F[F.length - 1];
+  const F = [[0, 1000, 1000, 1000, 1000, 1000], ...m.fan], past = m.shape.c.slice(-43), W = Math.min(vw(), 640) - 32, H = 270, L = 46, R = 12, T = 12, B = 26, back = (past.length - 1) * 3, sel = F.find(p => p[0] === +fh), end = F[F.length - 1];
   const all = [...past, ...F.flatMap(p => [p[1], p[5]])], u = unit(), [lo, hi, st] = ticks(Math.min(...all) * u, Math.max(...all) * u);
   const X = d => L + (W - L - R) * (d + back) / (252 + back), Y = v => T + (H - T - B) * (hi - v * u) / (hi - lo), txt = (x, y, v, o = {}) => { const e = SVG('text', {x, y, ...o}); e.textContent = v; return e; };
   const area = (a, b) => 'M' + F.map(p => `${X(p[0]).toFixed(1)} ${Y(p[a]).toFixed(1)}`).join('L') + 'L' + [...F].reverse().map(p => `${X(p[0]).toFixed(1)} ${Y(p[b]).toFixed(1)}`).join('L') + 'Z', line = q => 'M' + q.map(([d, v]) => `${X(d).toFixed(1)} ${Y(v).toFixed(1)}`).join('L');
@@ -391,7 +392,8 @@ function plot(m, W, H, big) {
   g.append(SVG('defs', {}, SVG('clipPath', {id}, SVG('rect', {x: L, y: T, width: W - L - R, height: H - T - B}))));
   for (let k = 0; lo + k * st <= hi + st / 9; k++) { const v = lo + k * st, y = Y(v / u); g.append(SVG('line', {x1: L, x2: W - R, y1: y, y2: y, class: 'grid'}), txt(L - 6, y + 4, usd(v, 0), {'text-anchor': 'end'})); }
   const marks = (n <= 30 || W - L - R < 300 ? [0, .5, 1] : big && W >= 560 ? [0, .2, .4, .6, .8, 1] : [0, .33, .67, 1]).filter(q => !f || q < 1);
-  marks.forEach((q, j) => { const i = s0 + Math.round(q * (n - 1)); g.append(txt(X(i), H - 6, n <= 70 ? md(K.d[i]) : `${K.d[i].slice(2, 4)}년 ${+K.d[i].slice(5, 7)}월`, {'text-anchor': j === 0 ? 'start' : j === marks.length - 1 && !f ? 'end' : 'middle'})); });
+  const tight = W - L - R < 240; /* 좁은 화면에서는 날짜를 짧게 써서 겹치지 않게 */
+  marks.forEach((q, j) => { const i = s0 + Math.round(q * (n - 1)), d = K.d[i]; g.append(txt(X(i), H - 6, n <= 70 ? (tight ? `${+d.slice(5, 7)}/${+d.slice(8)}` : md(d)) : tight ? `${+d.slice(5, 7)}월` : `${d.slice(2, 4)}년 ${+d.slice(5, 7)}월`, {'text-anchor': j === 0 ? 'start' : j === marks.length - 1 && !f ? 'end' : 'middle'})); });
   if (f) g.append(SVG('line', {x1: X(N - 1) + 4, x2: X(N - 1) + 4, y1: T, y2: H - B, class: 'hair'}), txt(X(N - 1 + f), H - 6, `${FWD.find(z => z[0] === f)[1]} 뒤`, {'text-anchor': 'end'}));
   const P_ = SVG('g', {'clip-path': `url(#${id})`}); g.append(P_);
   const area = (pts, a, b) => 'M' + pts.map(([i, p]) => `${X(i).toFixed(1)} ${Y(p[a]).toFixed(1)}`).join('L') + 'L' + [...pts].reverse().map(([i, p]) => `${X(i).toFixed(1)} ${Y(p[b]).toFixed(1)}`).join('L') + 'Z';
@@ -480,7 +482,7 @@ const LY = [['tl', '추세선·번호'], ['vp', '매물대'], ['fan', '앞으로
 addEventListener('keydown', e => { if (e.key === 'Escape' && zoom) { zoom = false; draw(); } });
 addEventListener('resize', () => { if (zoom) draw(); });
 function candle(m) {
-  const K = m.candle, N = K.d.length, f = fwd, W = Math.min(innerWidth, 640) - 32;
+  const K = m.candle, N = K.d.length, f = fwd, W = Math.min(vw(), 640) - 32;
   const B0 = cbox(m, W, 400, false), {S, ends, lines, inv, A} = B0.__Z;
   const seg = (k, v, a, set) => el('div', {className: 'seg n' + a.length, role: 'group', ariaLabel: k}, a.map(([x, l]) => el('button', {ariaPressed: String(v === x), onclick: () => { set(x); draw(); }}, l)));
   const pick2 = (l, v, a, set) => el('label', {className: 'per'}, l, el('select', {onchange: e => { set(+e.target.value); draw(); }}, a.map(([x, n]) => el('option', {value: x, selected: x === v}, n))));
@@ -498,7 +500,7 @@ function candle(m) {
   const ci = cmp ? K.d.indexOf(cmp) : -1, P = ci >= 0 ? HIST?.T[cmp]?.[sym] : null;
   const dates = HIST ? Object.keys(HIST.T).filter(d => d < K.d[N - 1] && K.d.includes(d) && HIST.T[d][sym]).reverse().slice(0, 40) : [];
   let big = null;
-  if (zoom) { const bw = Math.min(innerWidth, 1400) - 24, bh = Math.max(320, Math.min(innerHeight - 150, bw * .62)), ZB = cbox(m, bw, bh, true);
+  if (zoom) { const bw = Math.min(vw(), 1400) - 24, bh = Math.max(320, Math.min(innerHeight - 150, bw * .62)), ZB = cbox(m, bw, bh, true);
     big = el('div', {className: 'zoom', role: 'dialog', ariaModal: 'true', ariaLabel: `${sym} 차트 크게 보기`}, el('div', {className: 'zh'}, t('b', `${sym} 차트 크게 보기`), el('button', {className: 'x', onclick: () => { zoom = false; draw(); }}, '닫기')),
       zlg(), ZB, lgd(), layers(), innerWidth < innerHeight ? t('p', '휴대폰을 가로로 돌리면 더 크게 볼 수 있어요.', 'mut') : null, ctl(), easy()); }
   document.body.classList.toggle('noscroll', zoom);
@@ -569,7 +571,7 @@ function judgeBox(m) {
   const shp = CB?.shapes?.[m.candle?.shape.id]?.['21']; if (shp?.n) rows.push(['지금 모양', m.candle.shape.name, arrow(shp.p, shp.base), shp.grade, `한 달 뒤 오른 비율 ${pct0(shp.p)} (평소 ${pct0(shp.base)})`]);
   const cnt = s => rows.filter(r => r[2] === s).length, passed = rows.filter(r => r[3] === 'ok');
   const pu = passed.filter(r => r[2] === '▲').length, pd = passed.filter(r => r[2] === '▼').length;
-  const concl = `${hn} 뒤 오를 확률은 ${p}%라 '${GAUGE[gi][1]}' 쪽이에요.${rel ? ` 평소(${base}%)${rel === '평소와 비슷해요' ? '와 비슷해요' : rel.replace('평소', '')}.` : ''} ${passed.length ? `과거 성적을 통과한 차트 근거 ${passed.length}개 중 ${pu}개는 위, ${pd}개는 아래를 가리켜요.` : '과거 성적을 통과한 차트 근거가 없어서, 차트만으로는 오를지 내릴지 정하지 않아요.'}`;
+  const concl = `${hn} 뒤 오를 확률은 ${p}%라 '${GAUGE[gi][1]}' 쪽이에요.${rel ? ` 평소(${base}%)${rel === '평소와 비슷해요' ? `와 비슷해서, 시장이 원래 오를 때가 많다는 것 말고는 특별한 신호가 아니에요` : rel.replace('평소', '')}.` : ''} ${passed.length ? `과거 성적을 통과한 차트 근거 ${passed.length}개 중 ${pu}개는 위, ${pd}개는 아래를 가리켜요.` : '과거 성적을 통과한 차트 근거가 없어서, 차트만으로는 오를지 내릴지 정하지 않아요.'}`;
   /* 어느 기준선에 먼저 닿을까 */
   let hit = null;
   if (S && (S.up[0] || S.dn[0])) { const U = S.up[1] || S.up[0], Dn = S.dn[1] || S.dn[0], fan = (m.fan || []).find(q => q[0] === 252), mu = fan ? Math.log(fan[3] / 1000) / 252 : .0004, sd = m.vol20 / Math.sqrt(252);
@@ -593,7 +595,7 @@ function stateBox(m) {
   const s = m.state; if (!s) return null;
   const P = v => Math.round(v * 100), yr = +s.since.slice(0, 4);
   const gl = s.gap_rank >= .8 ? '지난 10년보다 높이 뜬 편' : s.gap_rank <= .2 ? '지난 10년보다 낮은 편' : '지난 10년의 보통 범위', vl = s.vol_rank >= .8 ? '평소보다 커요' : s.vol_rank <= .2 ? '평소보다 잔잔해요' : '보통이에요';
-  const dl = s.dd > -.01 ? '최고점 근처예요' : s.dd_rank <= .2 ? '꽤 많이 내려온 편' : s.dd_rank >= .6 ? '조금 내려온 편' : '중간쯤 내려온 편';
+  const dl = s.dd > -.01 ? '최고점 근처예요' : s.dd_rank <= .25 ? '꽤 많이 내려온 편' : s.dd_rank >= .6 ? '조금 내려온 편' : '중간쯤 내려온 편';
   const day = v => (v / Math.sqrt(252) * 100).toFixed(1) + '%';
   const bar = (v, a, z) => { const e = (x, y, w, o) => { const q = SVG('text', {x, y, ...o}); q.textContent = w; return q; }; return SVG('svg', {viewBox: '0 0 300 34', class: 'gau', 'aria-hidden': 'true'}, SVG('rect', {x: 0, y: 6, width: 300, height: 8, rx: 4, class: 'trk'}), SVG('line', {x1: 150, x2: 150, y1: 3, y2: 17, class: 'lev'}), e(0, 31, a, {}), e(150, 31, '가운데', {'text-anchor': 'middle'}), e(300, 31, z, {'text-anchor': 'end'}), SVG('circle', {cx: Math.max(7, Math.min(293, v * 3)), cy: 10, r: 7, class: 'dot'})); };
   const item = (name, val, lab, rank, txt, a, z) => el('div', {className: 'st'}, el('div', {className: 'row'}, t('span', name), t('b', val, 'num')), t('p', lab, 'stl'), bar(P(rank), a, z), t('p', txt, 'mut'));
@@ -602,8 +604,8 @@ function stateBox(m) {
     el('div', {className: 'kpis'}, [['최고점에서', pc(s.dd)], ['200일 평균보다', pc(s.gap)], ['흔들림', s.vol_rank >= .8 ? '큰 편' : s.vol_rank <= .2 ? '잔잔한 편' : '보통']].map(([l, v]) => el('div', {className: 'kpi'}, t('small', l), t('b', v, 'num')))),
     el('details', {}, t('summary', '지난 10년과 견주어 보기'),
     item('최고점에서', pc(s.dd), dl, s.dd_rank, `가장 높았던 날은 ${ymd(s.top)}이에요. 지난 10년의 날 중 ${P(s.dd_rank)}%는 이보다 더 많이 내려와 있었어요. 점이 오른쪽일수록 최고점에 가까워요.`, '많이 내려옴', '최고점 근처'),
-    item('200일 평균보다', pc(s.gap), gl, s.gap_rank, `지난 10년의 날 중 ${P(s.gap_rank)}%는 지금보다 평균에 더 가깝거나 아래였어요. 점이 오른쪽일수록 평균보다 높이 떠 있어요.`, '평균 아래', '평균 위'),
-    item('최근 한 달 흔들림', `하루 약 ${day(s.vol)}`, vl, s.vol_rank, `지난 10년 보통은 하루 약 ${day(s.vol_usual)}이에요. 지난 10년의 날 중 ${P(s.vol_rank)}%는 지금보다 잔잔했어요.`, '잔잔함', '흔들림 큼'),
+    item('200일 평균보다', pc(s.gap), gl, s.gap_rank, `지난 10년의 날 중 ${P(s.gap_rank)}%만 200일 평균과 견준 자리가 지금보다 낮았어요. 점이 오른쪽일수록 평균보다 높이 떠 있어요.`, '평균 아래', '평균 위'),
+    item('최근 한 달 흔들림', `하루 약 ${day(s.vol)}`, vl, s.vol_rank, `지난 10년 보통은 하루 약 ${day(s.vol_usual)}예요. 지난 10년의 날 중 ${P(s.vol_rank)}%는 지금보다 잔잔했어요.`, '잔잔함', '흔들림 큼'),
       t('p', `앞날을 맞히는 숫자가 아니라, 지금 자리를 ${yr}년부터의 날들과 견준 거예요.`, 'mut')),
     t('p', '오를지 내릴지가 아니라 지금 어디쯤 있는지예요. 사거나 팔라는 뜻이 아니에요.', 'mut'));
 }
@@ -632,7 +634,7 @@ function chart() {
       t('p', `아래 숫자는 모두 ${md(D.M.date)} 미국 마감 가격으로 계산했어요.`, 'mut'))),
     w && shut(sec('', t('h2', '차트 지표 성적표'), t('p', ok ? `여섯 지표 가운데 ${ok}개가 과거 성적을 통과했어요.` : '지금은 과거 성적을 통과한 지표가 없어요.', 'verdict'), t('p', ok ? '통과한 지표만 확률 계산에 쓸 수 있어요.' : '그래서 차트로는 확률을 바꾸지 않아요. 아래 지표는 지금 모습을 이해하는 데 쓰세요.'),
       el('table', {className: 'sig'}, el('tr', {}, ['지표와 지금 모습', '한 달 뒤 오른 비율', '판정'].map(h => t('th', h))), Object.keys(SIG).map(k => el('tr', {}, el('td', {}, SIG[k][0], t('small', SIG[k][1][w[k].state])), t('td', pct0(w[k].h21.up)), t('td', GR[w[k].grade][0], GR[w[k].grade][1]))), el('tr', {}, t('td', '평소 (아무 날에나 샀을 때)'), t('td', pct0(G.base.h21.up)), t('td', ''))),
-      el('details', {}, t('summary', '판정은 어떻게 하나요?'), calc(`${G.since.slice(0, 4)}년부터 지금과 같은 모습이었던 날을 모두 찾아요.`, '그날부터 한 달 뒤에 올랐는지 세요.', '아무 날에나 샀을 때와 비교해요.', '차이가 우연보다 훨씬 크고, 앞 절반과 뒤 절반 기록에서 모두 같은 결과여야 통과예요.'), t('p', '동전을 열 번 던져 앞면이 여섯 번 나와도 특별한 동전이 아닌 것처럼, 작은 차이는 우연일 수 있어요. 과거에 통과했더라도 앞으로 맞는다는 보장은 없어요.', 'mut'))), `통과 ${ok}개`),
+      el('details', {}, t('summary', '판정은 어떻게 하나요?'), calc(`${G.since.slice(0, 4)}년부터 지금과 같은 모습이었던 날을 모두 찾아요.`, '그날부터 한 달 뒤에 올랐는지 세요.', '아무 날에나 샀을 때와 비교해요.', '미리 정한 12가지 시험에 든 상태만 판정해요. 2019년부터의 시험 기간에서 차이가 우연보다 훨씬 크고(우연 폭의 2.64배), 그 전 기간에서도 같은 방향이어야 통과예요. 나머지는 참고용이에요.'), t('p', '동전을 열 번 던져 앞면이 여섯 번 나와도 특별한 동전이 아닌 것처럼, 작은 차이는 우연일 수 있어요. 과거에 통과했더라도 앞으로 맞는다는 보장은 없어요.', 'mut'))), `통과 ${ok}개`),
     ind('얼마나 올랐나, 내렸나', pc(wm), dir(wm), `한 달 전에는 ${both(rl.was.m1)}, 지금은 ${both(rl.price)}이에요.`,
       t('p', '옛날 가격과 지금 가격의 차이를 옛날 가격으로 나눈 값이에요.'), t('h3', '한 달 수익률 계산'), calc(`한 달 전 가격은 ${usd(rl.was.m1)}예요. 주식 시장이 열린 날로 21일 전이에요.`, `지금은 ${usd(rl.price)}예요.`, `차이는 ${usd(Math.abs(rl.price - rl.was.m1))}예요. 그만큼 ${ud(wm)}.`, `${usd(Math.abs(rl.price - rl.was.m1))} ÷ ${usd(rl.was.m1)} = ${p1(wm)}`), t('h3', '다른 기간도 똑같이 계산해요'),
       [['하루', 'd1'], ['1개월', 'm1'], ['6개월', 'm6'], ['1년', 'y1']].filter(([, k]) => rl.was[k]).map(([n, k]) => { const v = rl.price / rl.was[k] - 1; return row(`${n} 전 ${both(rl.was[k])}`, pc(v), dir(v)); }), t('p', '가격만 비교한 값이에요. 그동안 받은 분배금을 더하면 수익률은 조금 더 높아요.', 'mut')),
