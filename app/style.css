@@ -117,3 +117,5 @@ svg text.zup{fill:var(--up)}svg text.zdn{fill:var(--dn)}
 .zbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0 2px}.zbar button{min-height:40px;border:1px solid var(--ln);border-radius:8px;font-size:15px;background:var(--pn2)}.zinfo{margin:4px 0 6px;font-size:13px}
 .zview .fig{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 svg text.chipt.s{font-size:10.5px}svg text.chipt.b{font-size:12px}svg text.bbt.s{font-size:11px}svg text.bbt.b{font-size:13px}
+
+.tl.hi{stroke-width:3.6}.tl.dim,.pv.dim,.brk.dim{opacity:.2}button.ec.past{border-color:#e8890c;color:var(--ink)}svg text.brkt{font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--pn);stroke-width:3px}svg text.brkt.up{fill:var(--up)}svg text.brkt.dn{fill:var(--dn)}
