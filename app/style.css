@@ -77,3 +77,9 @@ dl{margin:0 0 14px;padding:4px 14px 12px;background:var(--pn2);border-radius:10p
 .pf80{fill:var(--mut);opacity:.12}.pf50{fill:var(--mut);opacity:.18}.cmpl{stroke:var(--mut);stroke-dasharray:2 3}
 .lgd{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin:6px 0 4px}.k50{border-top-color:#e0559a}.k200{border-top-color:var(--mut)}.kinv{border-top:3px dashed #e8890c}
 .pick{display:flex;align-items:center;gap:8px;margin:8px 0}.pick select{flex:1;min-height:40px;background:var(--pn2);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:4px 8px;font-size:15px}
+
+/* 결론 카드와 접힌 세부 */
+.head{border-top:4px solid var(--ac)}.head .kpis{grid-template-columns:1fr 1fr}.head .kpi b{font-size:20px}.card1 .head .kpi b{font-size:20px}
+.hzs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0}.hzs div{background:var(--pn2);border-radius:8px;padding:6px 2px;text-align:center}.hzs small{display:block;font-size:12px}.hzs b{font-size:17px}.hzs .main{box-shadow:inset 0 0 0 1px var(--ac)}.hzs .main b{font-size:19px}
+section.fold{padding-top:4px;padding-bottom:4px}.fold>details{border-top:0;margin-top:0}.fold>details>summary .row span{color:var(--ink);font-weight:600}.fold>details>summary .row{padding:6px 0}
+.sub{padding-bottom:4px}.sub h3{margin:0}
