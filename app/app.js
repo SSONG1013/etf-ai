@@ -267,19 +267,19 @@ function pastCheck(K, P, h0) {
 }
 /* 쉽게 읽기: 이미 계산된 자리(자주 멈춘 천장·바닥, 50·200일 평균, 1년 최고, 추세선)를 가까운 순서로 모아 '~하면 → 여기까지' 문장을 만든다. 숫자를 새로 만들지 않는다 */
 function story(m, f) {
-  const K = m.candle, N = K.d.length, p = v => pc(v / 1000 - 1), mk = (v, tag, long, nm) => ({v, tag, long, nm});
+  const K = m.candle, N = K.d.length, p = v => pc(v / 1000 - 1), mk = (v, tag, long, nm) => ({v, tag, long, nm, usd: about(v)}), d$ = v => about(v);
   const lines = K.lines.map(x => lineOf(K, x)).filter(Boolean), pk = m.real.peak[1] / m.real.price * 1000;
-  const all = [...m.resist.map(([q, k]) => mk(1000 * (1 + q), p(1000 * (1 + q)), `천장 ${p(1000 * (1 + q))}(${k}번 막힘)`, `천장 ${k}번 막힘`)), ...m.support.map(([q, k]) => mk(1000 * (1 + q), p(1000 * (1 + q)), `바닥 ${p(1000 * (1 + q))}(${k}번 멈춤)`, `바닥 ${k}번 멈춤`)),
-    ...[[K.m50[N - 1], '50일 평균'], [K.m200[N - 1], '200일 평균']].filter(([v]) => v).map(([v, l]) => mk(v, p(v), `${l}선(${p(v)})`, l)),
-    pk > 1003 ? mk(pk, p(pk), `1년 최고(${p(pk)})`, '1년 최고') : null, ...lines.filter(l => !l.x.broken).map(l => mk(l.x.now, p(l.x.now), `${l.x.kind === 'resist' ? '저항선' : '지지선'}(${p(l.x.now)})`, l.x.kind === 'resist' ? '저항선' : '지지선'))].filter(Boolean);
+  const all = [...m.resist.map(([q, k]) => mk(1000 * (1 + q), p(1000 * (1 + q)), `천장 ${d$(1000 * (1 + q))}(${p(1000 * (1 + q))}, ${k}번 막힘)`, `천장 ${k}번 막힘`)), ...m.support.map(([q, k]) => mk(1000 * (1 + q), p(1000 * (1 + q)), `바닥 ${d$(1000 * (1 + q))}(${p(1000 * (1 + q))}, ${k}번 멈춤)`, `바닥 ${k}번 멈춤`)),
+    ...[[K.m50[N - 1], '50일 평균'], [K.m200[N - 1], '200일 평균']].filter(([v]) => v).map(([v, l]) => mk(v, p(v), `${l}선 ${d$(v)}(${p(v)})`, l)),
+    pk > 1003 ? mk(pk, p(pk), `1년 최고 ${d$(pk)}(${p(pk)})`, '1년 최고') : null, ...lines.filter(l => !l.x.broken).map(l => mk(l.x.now, p(l.x.now), `${l.x.kind === 'resist' ? '저항선' : '지지선'} ${d$(l.x.now)}(${p(l.x.now)})`, l.x.kind === 'resist' ? '저항선' : '지지선'))].filter(Boolean);
   /* 매물대: 많이 사고판 가격대가 기존 자리와 1% 안이면 그 자리에 덧붙이고, 아니면 새 자리로 넣는다 */
-  for (const [v] of K.profile?.top || []) { const hit = all.find(x => Math.abs(x.v / v - 1) < .01); if (hit) { hit.long += ' · 많이 사고판 가격대'; hit.nm += '·매물대'; } else all.push(mk(v, p(v), `많이 사고판 가격대(${p(v)})`, '매물대')); }
+  for (const [v] of K.profile?.top || []) { const hit = all.find(x => Math.abs(x.v / v - 1) < .01); if (hit) { hit.long += ' · 많이 사고판 가격대'; hit.nm += '·매물대'; } else all.push(mk(v, p(v), `많이 사고판 가격대 ${d$(v)}(${p(v)})`, '매물대')); }
   const merge = a => a.reduce((o, x) => { const y = o[o.length - 1]; if (y && Math.abs(x.v / y.v - 1) < .004) { y.long += `과 ${x.long}`; y.nm += '·' + x.nm; return o; } o.push({...x}); return o; }, []);
   const up = merge(all.filter(x => x.v > 1001).sort((a, b) => a.v - b.v)).slice(0, 3), dn = merge(all.filter(x => x.v < 999).sort((a, b) => b.v - a.v)).slice(0, 3);
   const calls = [], when = FWD.find(z => z[0] === (f || 21))[1], fan = (m.fan || []).find(q => q[0] === (f || 21));
   if (up[0]) calls.push({k: 'up', v: up[0].v, short: `① ${up[0].tag} 넘으면 → ${up[1] ? up[1].tag + '까지' : '막힌 자리 없음'}`, long: `① 위로 가는 길: ${up[0].long} 위로 올라서면 → ${up[1] ? `${up[1].long}까지 길이 열려요.` : '그 위로는 자주 막힌 자리가 없어요.'}${up[2] ? ` 거기도 넘으면 그다음은 ${up[2].long} 쪽이에요.` : ''}`});
   else calls.push({k: 'up', v: 1000, short: '① 위에 막힌 자리 없음', long: '① 위로 가는 길: 위쪽에는 자주 막힌 자리가 없어요. 지금이 1년 중 가장 높은 쪽이에요.'});
-  if (up[0] && dn[0]) calls.push({k: 'mid', v: (up[0].v + dn[0].v) / 2, short: `② ${dn[0].tag}~${up[0].tag} 사이 → 쉬어 가요`, long: `② 옆으로 쉬는 길: ${dn[0].tag}와 ${up[0].tag} 사이(폭 ${((up[0].v / dn[0].v - 1) * 100).toFixed(1)}%)에서 오르내리면 → 아직 방향을 정하지 못한 거예요. 둘 중 하나를 확실히 넘을 때까지 쉬어 가는 구간이에요.`});
+  if (up[0] && dn[0]) calls.push({k: 'mid', v: (up[0].v + dn[0].v) / 2, short: `② ${dn[0].tag}~${up[0].tag} 사이 → 쉬어 가요`, long: `② 옆으로 쉬는 길: ${dn[0].usd}(${dn[0].tag})와 ${up[0].usd}(${up[0].tag}) 사이(폭 ${((up[0].v / dn[0].v - 1) * 100).toFixed(1)}%)에서 오르내리면 → 아직 방향을 정하지 못한 거예요. 둘 중 하나를 확실히 넘을 때까지 쉬어 가는 구간이에요.`});
   if (dn[0]) calls.push({k: 'dn', v: dn[0].v, short: `③ ${dn[0].tag} 깨지면 → ${dn.slice(1).map(x => x.tag).join(', ') || '받침 없음'}`, long: `③ 아래로 가는 길: ${dn[0].long} 아래로 내려가면 → ${dn[1] ? `${dn[1].long}에서 멈출 수 있어요.` : '그 아래로는 자주 멈춘 자리가 없어요.'}${dn[2] ? ` 거기도 깨지면 그다음은 ${dn[2].long} 쪽이에요.` : ''}`});
   const force = b => b == null ? '' : ` 그날 거래량은 평소의 ${b}%로 ${b >= 150 ? '힘이 많이 실린' : b >= 110 ? '힘이 꽤 실린' : b < 90 ? '조용한(힘이 약한)' : '보통 힘의'} 넘음이에요.`;
   const brk = lines.filter(l => l.x.broken && l.i2 >= N - 60).map(l => { const r = l.x.kind === 'resist', fall = l.x.slope < 0;
@@ -371,7 +371,7 @@ function plot(m, W, H, big) {
   g.querySelector('defs').append(...['up', 'dn'].map(c => SVG('marker', {id: `ar${c}${id}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse'}, SVG('path', {d: 'M0 0L10 5L0 10z', class: 'am ' + c}))));
   if (!off) g.append(SVG('circle', {cx: X(N - 1), cy: Y(1000), r: 4.5, class: 'nowd'}), txt(X(N - 1) - 8, Y(1000) - 10, `지금 ${about(1000)}`, {class: 'nowt', 'text-anchor': 'end'}));
   /* 이름표: 오른쪽 끝에 색 상자. 겹치면 위아래로 벌린다 */
-  const fz = big ? 12 : 10.5, lab = refs.map(([x, k, c]) => ({c, k, y: Y(x.v), s: `${c === 'up' ? '①' : '③'} ${LBL[c === 'up' ? 0 : 1][k]} ${x.tag} ${x.nm}`})).filter(a => a.y >= T && a.y <= H - B).sort((a, b) => a.y - b.y), hh = fz + 7;
+  const fz = big ? 12 : 10.5, lab = refs.map(([x, k, c]) => ({c, k, y: Y(x.v), s: `${c === 'up' ? '①' : '③'} ${LBL[c === 'up' ? 0 : 1][k]} ${x.usd} (${x.tag}) ${x.nm}`})).filter(a => a.y >= T && a.y <= H - B).sort((a, b) => a.y - b.y), hh = fz + 7;
   lab.forEach((a, k) => { a.ty = a.y - hh / 2; if (k && a.ty < lab[k - 1].ty + hh + 2) a.ty = lab[k - 1].ty + hh + 2; });
   for (let k = lab.length - 1; k >= 0; k--) { const lim = k === lab.length - 1 ? bot_ - hh : lab[k + 1].ty - hh - 2; if (lab[k].ty > lim) lab[k].ty = lim; }
   for (const a of lab) { const w = tw(a.s, fz, 700) + 10, x = W - R - w; g.append(SVG('rect', {x, y: a.ty, width: w, height: hh, rx: 4, class: `chip ${a.c} r${a.k}${dim(a.c)}`})); const e = txt(x + 5, a.ty + hh - 4.5, a.s, {class: 'chipt ' + (big ? 'b' : 's')}); g.append(e); if (Math.abs(a.ty + hh / 2 - a.y) > 2) g.append(SVG('line', {x1: x, x2: x - 6, y1: a.ty + hh / 2, y2: a.y, class: `bbl ${a.c}`})); }
