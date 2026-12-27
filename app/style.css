@@ -159,3 +159,4 @@ button.rrow{width:100%;text-align:left;font:inherit}button.rrow.on{background:va
 .st{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--ln)}.st .row{border:0;padding:0}.stl{font-weight:700;margin:4px 0 0}.st .gau{margin:6px 0 2px}
 .note{background:var(--pn2);border-radius:8px;padding:8px 12px;font-size:15px;margin:8px 0}
 .trust summary small{font-weight:400;color:var(--mut)}
+.hyph{scroll-margin-top:96px}
