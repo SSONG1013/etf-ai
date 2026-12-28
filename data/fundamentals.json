@@ -1,9 +1,9 @@
 {
- "made": "2026-12-25T17:15Z",
+ "made": "2026-12-28T20:51Z",
  "holdings": {
   "QQQ": "2026-12-04",
-  "SPY": "2026-12-25",
-  "AIQ": "2026-12-25"
+  "SPY": "2026-12-28",
+  "AIQ": "2026-12-28"
  },
  "from": {
   "SPY": "State Street",
@@ -1201,19 +1201,19 @@
    "capex_growth": 0.7025
   },
   "SPY": {
-   "listed": 0.422,
-   "covered": 0.405,
+   "listed": 0.4217,
+   "covered": 0.4047,
    "n": 12,
    "of": 13,
    "warn": [
     "AMZN",
     "LLY"
    ],
-   "rev_growth": 0.4374,
-   "op_margin": 0.389,
-   "op_margin_prev": 0.3506,
-   "fcf_margin": 0.2081,
-   "capex_growth": 0.7417
+   "rev_growth": 0.435,
+   "op_margin": 0.3891,
+   "op_margin_prev": 0.3512,
+   "fcf_margin": 0.2079,
+   "capex_growth": 0.7397
   },
   "AIQ": {
    "listed": 0.4423,
