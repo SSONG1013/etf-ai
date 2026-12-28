@@ -1,5 +1,5 @@
 {
- "made": "2026-12-28T12:40Z",
+ "made": "2026-12-28T18:49Z",
  "themes": [
   {
    "id": "chip",
@@ -100,6 +100,24 @@
   }
  ],
  "news": [
+  {
+   "id": 86,
+   "h": "market",
+   "d": "2026-12-28",
+   "z": 0,
+   "r": "short",
+   "t": "11월 미국 상품 무역 적자가 예상보다 크게 늘어 최대를 기록했어요",
+   "x": "28일 미국 동부 아침에 나온 11월 상품 무역 적자가 1,627억 달러였어요. 예상은 1,456억 달러였어요. AI 관련 물건을 많이 들여온 것이 큰 이유로 꼽혔어요.",
+   "w": "수입이 늘면 4분기 경제 성장률 계산에서 깎이는 몫이 커져요. 반대로 AI 장비를 많이 사들인다는 뜻이라 엇갈린 소식이에요.",
+   "c": "4분기 경제 성장률 첫 발표와 AI 장비 수입이 계속 늘어나는지 확인해요.",
+   "g": "무역 적자: 나라가 판 물건보다 사 온 물건이 더 많은 금액",
+   "s": "TheStreet Pro",
+   "u": "https://pro.thestreet.com/stock-market-today/2026-12-28",
+   "u2": "https://finance.yahoo.com/markets/live/stock-market-today-monday-december-28-dow-sp-500-nasdaq-cuba-strike-143308358.html",
+   "s2": "Yahoo Finance",
+   "q": 2,
+   "a": "2026-12-24"
+  },
   {
    "id": 85,
    "h": "market",
