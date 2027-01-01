@@ -69,5 +69,10 @@
   "QQQ": "sell",
   "SPY": "mid",
   "AIQ": "mid"
+ },
+ "2026-12-31": {
+  "QQQ": "mid",
+  "SPY": "mid",
+  "AIQ": "mid"
  }
 }
